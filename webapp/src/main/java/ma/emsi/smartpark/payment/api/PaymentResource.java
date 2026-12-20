@@ -1,0 +1,69 @@
+package ma.emsi.smartpark.payment.api;
+
+import jakarta.inject.Inject;
+import jakarta.validation.Valid;
+import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.core.MediaType;
+import java.time.LocalDate;
+import java.util.List;
+import ma.emsi.smartpark.contract.dto.PaymentResult;
+import ma.emsi.smartpark.payment.api.dto.PaymentResponse;
+import ma.emsi.smartpark.payment.service.DriverBillingService;
+import ma.emsi.smartpark.payment.service.PaymentAdminService;
+import ma.emsi.smartpark.payment.service.dto.PayRequest;
+import ma.emsi.smartpark.payment.service.dto.PayableReservation;
+import ma.emsi.smartpark.payment.service.dto.RefundRequest;
+
+/**
+ * API REST de M8 : /api/payments.
+ * Conducteur : /mine, /payable, POST (payer). Administrateur et gestionnaire : liste, remboursement.
+ */
+@Path("/payments")
+@Produces(MediaType.APPLICATION_JSON)
+@Consumes(MediaType.APPLICATION_JSON)
+public class PaymentResource {
+
+    @Inject
+    private DriverBillingService driver;
+
+    @Inject
+    private PaymentAdminService admin;
+
+    /** Administrateur ou gestionnaire : paiements de la période (dates ISO, incluses). */
+    @GET
+    public List<PaymentResponse> list(@QueryParam("from") String from, @QueryParam("to") String to) {
+        return admin.list(from == null ? null : LocalDate.parse(from), to == null ? null : LocalDate.parse(to)).stream()
+                .map(r -> PaymentResponse.of(r.payment(), r.driver() == null ? null : r.driver().getId(), r.parkingId()))
+                .toList();
+    }
+
+    @GET
+    @Path("/mine")
+    public List<PaymentResponse> mine() {
+        return driver.myPayments().stream().map(PaymentResponse::of).toList();
+    }
+
+    @GET
+    @Path("/payable")
+    public List<PayableReservation> payable() {
+        return driver.payable();
+    }
+
+    /** Paiement d'une réservation par son conducteur. Un refus renvoie 200 avec status FAILED. */
+    @POST
+    public PaymentResult pay(@Valid PayRequest request) {
+        return driver.pay(request);
+    }
+
+    @POST
+    @Path("/{id}/refund")
+    public PaymentResponse refund(@PathParam("id") long id, @Valid RefundRequest request) {
+        return PaymentResponse.of(admin.refund(id, request));
+    }
+}
