@@ -1,9 +1,34 @@
 <ui:composition xmlns="http://www.w3.org/1999/xhtml"
                 xmlns:h="jakarta.faces.html" xmlns:ui="jakarta.faces.facelets" xmlns:f="jakarta.faces.core" xmlns:p="http://primefaces.org/ui"
+                xmlns:pt="jakarta.faces.passthrough"
                 template="/WEB-INF/templates/layout.xhtml">
     <ui:param name="pageTitle" value="Inscription"/>
     <ui:define name="content">
         <h1>Inscription</h1>
-        <p class="todo"><strong>À développer</strong> · M1 · Ahmed · Sprint 2</p>
+        <p>Créez votre compte conducteur.</p>
+        <h:form id="register" styleClass="login">
+            <h:outputLabel for="fullName" value="Nom complet"/>
+            <h:inputText id="fullName" value="#{registerBean.fullName}" required="true" maxlength="120"
+                         requiredMessage="Le nom est obligatoire" pt:autocomplete="name"/>
+            <h:message for="fullName" styleClass="ko"/>
+
+            <h:outputLabel for="email" value="E-mail"/>
+            <h:inputText id="email" value="#{registerBean.email}" required="true" maxlength="190"
+                         requiredMessage="L'e-mail est obligatoire" pt:type="email" pt:autocomplete="username"/>
+            <h:message for="email" styleClass="ko"/>
+
+            <h:outputLabel for="password" value="Mot de passe (8 caractères minimum)"/>
+            <h:inputSecret id="password" value="#{registerBean.password}" required="true"
+                           requiredMessage="Le mot de passe est obligatoire" pt:minlength="8" pt:autocomplete="new-password"/>
+            <h:message for="password" styleClass="ko"/>
+
+            <h:outputLabel for="confirmation" value="Confirmer le mot de passe"/>
+            <h:inputSecret id="confirmation" value="#{registerBean.confirmation}" required="true"
+                           requiredMessage="La confirmation est obligatoire" pt:autocomplete="new-password"/>
+            <h:message for="confirmation" styleClass="ko"/>
+
+            <h:commandButton id="submit" value="Créer mon compte" action="#{registerBean.register}"/>
+        </h:form>
+        <p>Déjà inscrit ? <h:link outcome="/profile" value="Se connecter"/></p>
     </ui:define>
 </ui:composition>

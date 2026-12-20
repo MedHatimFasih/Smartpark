@@ -3,10 +3,15 @@ package ma.emsi.smartpark.auth.repository;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.PersistenceException;
+import java.sql.SQLIntegrityConstraintViolationException;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
+import ma.emsi.smartpark.auth.model.Role;
 import ma.emsi.smartpark.auth.model.User;
+import ma.emsi.smartpark.common.enums.RoleName;
+import ma.emsi.smartpark.common.error.BusinessException;
 
 /** Requêtes sur les comptes. */
 @ApplicationScoped
@@ -21,6 +26,31 @@ public class UserRepository {
                 .getResultList()
                 .stream()
                 .findFirst();
+    }
+
+    public Role findRole(RoleName name) {
+        return em.createQuery("SELECT r FROM Role r WHERE r.name = :name", Role.class)
+                .setParameter("name", name)
+                .getSingleResult();
+    }
+
+    /** Enregistre un compte. E-mail déjà utilisé, même par une inscription simultanée : erreur 409. */
+    public void add(User user) {
+        try {
+            em.persist(user);
+            em.flush();
+        } catch (PersistenceException e) {
+            for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+                if (cause instanceof SQLIntegrityConstraintViolationException) {
+                    throw emailTaken();
+                }
+            }
+            throw e;
+        }
+    }
+
+    public static BusinessException emailTaken() {
+        return BusinessException.conflict("EMAIL_TAKEN", "Un compte existe déjà avec cet e-mail");
     }
 
     public Set<Long> findAssignedParkingIds(long userId) {

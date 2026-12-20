@@ -33,6 +33,18 @@ public class User extends BaseEntity {
     @Column(name = "locked_until")
     private LocalDateTime lockedUntil;
 
+    /** Réservé à JPA. */
+    protected User() {
+    }
+
+    public User(Role role, String email, String passwordHash, String fullName) {
+        this.role = role;
+        this.email = email;
+        this.passwordHash = passwordHash;
+        this.fullName = fullName;
+        this.enabled = true;
+    }
+
     public Role getRole() {
         return role;
     }
