@@ -1,1 +1,25 @@
-/* Styles de M9 - Notifications */
+/* Styles de M9 - Notifications (conducteur) */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.bell { position: relative; display: inline-flex; align-items: center; font-size: 1.3rem; padding: .15rem .35rem; border-radius: 6px; }
+.bell:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.bell-count { min-width: 1.25rem; padding: 0 .3rem; margin-left: .15rem; border-radius: 999px; background: #c0392b; color: #fff;
+              font-size: .75rem; font-weight: 700; text-align: center; }
+.bell-count[data-count="0"] { display: none; }
+.toasts { position: fixed; right: 1rem; bottom: 1rem; display: grid; gap: .5rem; z-index: 10; max-width: min(360px, calc(100vw - 2rem)); }
+.toast { padding: .75rem 1rem; border-left: 4px solid var(--teal); border-radius: 6px; background: #fff; color: var(--ink);
+         box-shadow: 0 4px 16px rgba(0, 0, 0, .18); }
+.toast strong { display: block; }
+.notif-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+button.secondary, input.secondary { background: #fff; color: var(--teal); border: 1px solid var(--teal); }
+.notifications, .favorites { list-style: none; padding: 0; margin: 0 0 1.5rem; display: grid; gap: .6rem; }
+.notifications li { padding: .75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.notifications li.unread { border-left: 4px solid var(--teal); background: var(--pale); }
+.notifications li.read { color: #4a5563; }
+.notifications p { margin: .25rem 0 .5rem; }
+.notif-head { display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap; font-size: .85rem; color: #4a5563; }
+.notif-type { font-weight: 600; color: var(--navy); }
+.prefs { border: 1px solid var(--line); border-radius: 8px; padding: .75rem 1rem; margin: 0 0 .75rem; }
+.pref { display: flex; align-items: center; gap: .5rem; padding: .2rem 0; }
+.favorites li { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .5rem .75rem;
+                border: 1px solid var(--line); border-radius: 8px; }
+.empty { display: block; color: #4a5563; margin-bottom: 1rem; }

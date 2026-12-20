@@ -1,0 +1,17 @@
+<ui:composition xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:h="jakarta.faces.html" xmlns:ui="jakarta.faces.facelets" xmlns:f="jakarta.faces.core"
+                xmlns:c="jakarta.tags.core">
+    <!-- Cloche de M9 (conducteur), dans le bandeau de toutes les pages. Modifié par : Ahmed -->
+    <!-- c:if et non rendered : f:websocket lit l'utilisateur dès la construction de la page -->
+    <c:if test="#{sessionBean.hasRole('DRIVER')}">
+        <h:outputStylesheet library="css" name="m09-driver.css"/>
+        <h:outputScript library="js" name="m09-driver.js" target="head"/>
+        <h:link outcome="/driver/notifications" styleClass="bell" title="Notifications">
+            <span aria-hidden="true">&#128276;</span>
+            <span class="sr-only">Notifications non lues :</span>
+            <span id="bell-count" class="bell-count" data-count="#{notificationBell.unread}">#{notificationBell.unread}</span>
+        </h:link>
+        <div id="notification-toasts" class="toasts" role="status" aria-live="polite"></div>
+        <f:websocket channel="notifications" user="#{notificationBell.userId}" onmessage="smartparkNotification"/>
+    </c:if>
+</ui:composition>

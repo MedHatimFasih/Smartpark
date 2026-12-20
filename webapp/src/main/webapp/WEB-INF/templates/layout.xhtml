@@ -13,6 +13,7 @@
     <header class="topbar">
         <h:link outcome="/index" value="SmartPark" styleClass="brand"/>
         <h:form styleClass="session">
+            <ui:include src="/WEB-INF/menu/m09-bell.xhtml"/>
             <h:outputText value="#{sessionBean.email}" rendered="#{sessionBean.loggedIn}"/>
             <h:commandButton value="Se déconnecter" action="#{sessionBean.logout}" rendered="#{sessionBean.loggedIn}"/>
             <h:link outcome="/profile" value="Se connecter" rendered="#{not sessionBean.loggedIn}"/>

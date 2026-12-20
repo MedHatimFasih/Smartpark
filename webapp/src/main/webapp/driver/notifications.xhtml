@@ -7,7 +7,62 @@
     </ui:define>
     <ui:define name="content">
         <h1>Notifications</h1>
-        <p class="todo"><strong>À développer</strong> · M9 · Ahmed · Sprint 5</p>
-        <p>Centre de notifications.</p>
+
+        <h:form id="list">
+            <div class="notif-actions">
+                <h:commandButton id="readAll" value="Tout marquer comme lu" action="#{notificationCenterBean.markAllRead}"
+                                 rendered="#{notificationBell.unread gt 0}"/>
+                <button type="button" id="browser" class="secondary" onclick="smartparkAskBrowserPermission(this)">
+                    Activer les notifications du navigateur
+                </button>
+            </div>
+            <h:outputText value="Aucune notification pour l'instant." styleClass="empty"
+                          rendered="#{empty notificationCenterBean.notifications}"/>
+            <ul class="notifications">
+                <ui:repeat value="#{notificationCenterBean.notifications}" var="n">
+                    <li class="#{n.read ? 'read' : 'unread'}">
+                        <div class="notif-head">
+                            <span class="notif-type">#{m09_driver['type.' += n.type]}</span>
+                            <h:outputText value="#{n.createdAt}" styleClass="notif-date">
+                                <f:convertDateTime type="localDateTime" pattern="dd/MM/yyyy HH:mm 'UTC'"/>
+                            </h:outputText>
+                        </div>
+                        <strong><h:outputText value="#{n.read ? '' : 'Non lue : '}" styleClass="sr-only"/>#{n.title}</strong>
+                        <p>#{n.message}</p>
+                        <h:commandButton id="read" value="Marquer comme lue" styleClass="secondary"
+                                         action="#{notificationCenterBean.markRead(n.id)}" rendered="#{not n.read}"/>
+                    </li>
+                </ui:repeat>
+            </ul>
+        </h:form>
+
+        <h2>Préférences</h2>
+        <h:form id="prefs">
+            <fieldset class="prefs">
+                <legend>Je veux recevoir :</legend>
+                <ui:repeat value="#{notificationCenterBean.preferences}" var="p">
+                    <label class="pref">
+                        <h:selectBooleanCheckbox id="enabled" value="#{p.enabled}"/>
+                        #{m09_driver['type.' += p.type]}
+                    </label>
+                </ui:repeat>
+            </fieldset>
+            <h:commandButton id="save" value="Enregistrer" action="#{notificationCenterBean.savePreferences}"/>
+        </h:form>
+
+        <h2>Parkings favoris</h2>
+        <p>Quand un parking favori est complet, vous êtes prévenu dès qu'une place s'y libère.</p>
+        <h:form id="favorites">
+            <h:outputText value="Aucun parking favori. Ajoutez-en depuis la recherche de parkings." styleClass="empty"
+                          rendered="#{empty notificationCenterBean.favorites}"/>
+            <ul class="favorites">
+                <ui:repeat value="#{notificationCenterBean.favorites}" var="f">
+                    <li>#{f.name()}
+                        <h:commandButton id="remove" value="Retirer" styleClass="secondary"
+                                         action="#{notificationCenterBean.removeFavorite(f.parkingId())}"/>
+                    </li>
+                </ui:repeat>
+            </ul>
+        </h:form>
     </ui:define>
 </ui:composition>
