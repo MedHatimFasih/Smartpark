@@ -1,5 +1,6 @@
 <ui:composition xmlns="http://www.w3.org/1999/xhtml"
                 xmlns:h="jakarta.faces.html" xmlns:ui="jakarta.faces.facelets" xmlns:f="jakarta.faces.core" xmlns:p="http://primefaces.org/ui"
+                xmlns:pt="jakarta.faces.passthrough"
                 template="/WEB-INF/templates/layout.xhtml">
     <ui:param name="pageTitle" value="Comptes"/>
     <ui:define name="head">
@@ -7,7 +8,53 @@
     </ui:define>
     <ui:define name="content">
         <h1>Comptes</h1>
-        <p class="todo"><strong>À développer</strong> · M1 · Ahmed · Sprint 2</p>
-        <p>Comptes, rôles et affectations.</p>
+        <h:form id="users">
+            <h:dataTable id="table" value="#{adminUsersBean.users}" var="u" styleClass="table">
+                <h:column><f:facet name="header">Nom</f:facet>#{u.fullName}</h:column>
+                <h:column><f:facet name="header">E-mail</f:facet>#{u.email}</h:column>
+                <h:column><f:facet name="header">Rôle</f:facet>#{m01['role.'.concat(u.role.name.name())]}</h:column>
+                <h:column><f:facet name="header">État</f:facet>
+                    <h:outputText value="Désactivé" styleClass="ko" rendered="#{not u.enabled}"/>
+                    <h:outputText value="Bloqué" styleClass="ko" rendered="#{u.enabled and adminUsersBean.locked(u)}"/>
+                    <h:outputText value="Actif" styleClass="ok" rendered="#{u.enabled and not adminUsersBean.locked(u)}"/>
+                </h:column>
+                <h:column><f:facet name="header">Actions</f:facet>
+                    <h:commandButton id="disable" value="Désactiver" action="#{adminUsersBean.setEnabled(u.id, false)}"
+                                     rendered="#{u.enabled and u.email ne sessionBean.email}"
+                                     onclick="return confirm('Désactiver ce compte ?')" pt:aria-label="Désactiver #{u.email}"/>
+                    <h:commandButton id="enable" value="Activer" action="#{adminUsersBean.setEnabled(u.id, true)}"
+                                     rendered="#{not u.enabled}" pt:aria-label="Activer #{u.email}"/>
+                    <h:commandButton id="unlock" value="Débloquer" action="#{adminUsersBean.unlock(u.id)}"
+                                     rendered="#{adminUsersBean.locked(u)}" pt:aria-label="Débloquer #{u.email}"/>
+                </h:column>
+            </h:dataTable>
+        </h:form>
+
+        <h2>Créer un gestionnaire ou un agent</h2>
+        <p>Les parkings de chaque compte s'affectent dans la gestion des parkings.</p>
+        <h:form id="create" styleClass="login">
+            <h:outputLabel for="fullName" value="Nom complet"/>
+            <h:inputText id="fullName" value="#{adminUsersBean.fullName}" required="true" maxlength="120"
+                         requiredMessage="Le nom est obligatoire"/>
+            <h:message for="fullName" styleClass="ko"/>
+
+            <h:outputLabel for="email" value="E-mail"/>
+            <h:inputText id="email" value="#{adminUsersBean.email}" required="true" maxlength="190"
+                         requiredMessage="L'e-mail est obligatoire" pt:type="email" pt:autocomplete="off"/>
+            <h:message for="email" styleClass="ko"/>
+
+            <h:outputLabel for="password" value="Mot de passe provisoire (8 caractères minimum)"/>
+            <h:inputSecret id="password" value="#{adminUsersBean.password}" required="true"
+                           requiredMessage="Le mot de passe est obligatoire" pt:minlength="8" pt:autocomplete="new-password"/>
+            <h:message for="password" styleClass="ko"/>
+
+            <h:outputLabel for="role" value="Rôle"/>
+            <h:selectOneMenu id="role" value="#{adminUsersBean.role}">
+                <f:selectItems value="#{adminUsersBean.staffRoles}" var="r" itemValue="#{r}"
+                               itemLabel="#{m01['role.'.concat(r.name())]}"/>
+            </h:selectOneMenu>
+
+            <h:commandButton id="submit" value="Créer le compte" action="#{adminUsersBean.create}"/>
+        </h:form>
     </ui:define>
 </ui:composition>

@@ -19,3 +19,4 @@ button, input[type=submit] { padding: .5rem 1rem; border: 0; border-radius: 6px;
 .todo { padding: .6rem .9rem; border-left: 4px solid var(--teal); background: var(--pale); }
 .ok { color: #1b6b3a; } .ko { color: #a3282b; }
 @media (max-width: 720px) { .page { flex-direction: column; } .menu { width: 100%; border-right: 0; } }
+@media (max-width: 720px) { .topbar, .session { flex-wrap: wrap; } }

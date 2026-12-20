@@ -11,7 +11,7 @@ import ma.emsi.smartpark.auth.repository.UserRepository;
 import ma.emsi.smartpark.common.enums.RoleName;
 import ma.emsi.smartpark.common.error.BusinessException;
 
-/** Inscription libre : crée toujours un conducteur. Les autres rôles sont créés par l'administrateur. */
+/** Création des comptes. L'inscription libre crée toujours un conducteur ; les autres rôles passent par AdminService. */
 @ApplicationScoped
 public class RegistrationService {
 
@@ -22,10 +22,15 @@ public class RegistrationService {
 
     @Transactional
     public void registerDriver(String fullName, String email, String password) {
-        String name = fullName == null ? "" : fullName.strip();
+        createAccount(fullName, email, password, RoleName.DRIVER);
+    }
+
+    /** Crée le compte et le renvoie. E-mail déjà utilisé : erreur 409. */
+    @Transactional
+    public User createAccount(String fullName, String email, String password, RoleName role) {
+        String name = validName(fullName);
         String normalizedEmail = email == null ? "" : email.strip().toLowerCase(Locale.ROOT);
 
-        check(!name.isEmpty() && name.length() <= 120, "Le nom est obligatoire (120 caractères maximum)");
         check(normalizedEmail.length() <= 190 && EMAIL.matcher(normalizedEmail).matches(), "Adresse e-mail invalide");
         check(password != null && password.length() >= 8, "Le mot de passe doit contenir au moins 8 caractères");
         // BCrypt ignore tout ce qui dépasse 72 octets
@@ -34,10 +39,18 @@ public class RegistrationService {
         if (users.findByEmail(normalizedEmail).isPresent()) {
             throw UserRepository.emailTaken();
         }
-        users.add(new User(users.findRole(RoleName.DRIVER), normalizedEmail, PasswordHasher.hash(password), name));
+        User user = new User(users.findRole(role), normalizedEmail, PasswordHasher.hash(password), name);
+        users.add(user);
+        return user;
     }
 
-    private static void check(boolean valid, String message) {
+    static String validName(String fullName) {
+        String name = fullName == null ? "" : fullName.strip();
+        check(!name.isEmpty() && name.length() <= 120, "Le nom est obligatoire (120 caractères maximum)");
+        return name;
+    }
+
+    static void check(boolean valid, String message) {
         if (!valid) {
             throw new BusinessException(400, "VALIDATION", message);
         }

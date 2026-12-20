@@ -1,5 +1,6 @@
 <ui:composition xmlns="http://www.w3.org/1999/xhtml"
                 xmlns:h="jakarta.faces.html" xmlns:ui="jakarta.faces.facelets" xmlns:f="jakarta.faces.core" xmlns:p="http://primefaces.org/ui"
+                xmlns:pt="jakarta.faces.passthrough"
                 template="/WEB-INF/templates/layout.xhtml">
     <ui:param name="pageTitle" value="Mon profil"/>
     <ui:define name="head">
@@ -7,7 +8,53 @@
     </ui:define>
     <ui:define name="content">
         <h1>Mon profil</h1>
-        <p class="todo"><strong>À développer</strong> · M1 · Ahmed · Sprint 2</p>
-        <p>Profil et véhicules.</p>
+        <h:form id="profile" styleClass="login">
+            <h:outputLabel for="fullName" value="Nom complet"/>
+            <h:inputText id="fullName" value="#{profileBean.fullName}" required="true" maxlength="120"
+                         requiredMessage="Le nom est obligatoire" pt:autocomplete="name"/>
+            <h:message for="fullName" styleClass="ko"/>
+
+            <h:outputLabel for="phone" value="Téléphone (facultatif)"/>
+            <h:inputText id="phone" value="#{profileBean.phone}" maxlength="20" pt:type="tel" pt:autocomplete="tel"/>
+
+            <h:commandButton id="save" value="Enregistrer" action="#{profileBean.save}"/>
+        </h:form>
+
+        <ui:fragment rendered="#{sessionBean.hasRole('DRIVER')}">
+            <h2>Mes véhicules</h2>
+            <p><h:outputText value="Aucun véhicule. Ajoutez-en un pour pouvoir réserver."
+                             rendered="#{empty profileBean.vehicles}"/></p>
+            <h:form id="vehicles" rendered="#{not empty profileBean.vehicles}">
+                <h:dataTable id="table" value="#{profileBean.vehicles}" var="v" styleClass="table">
+                    <h:column><f:facet name="header">Plaque</f:facet>#{v.plate}</h:column>
+                    <h:column><f:facet name="header">Catégorie</f:facet>#{m01['category.'.concat(v.category.name())]}</h:column>
+                    <h:column><f:facet name="header">Marque</f:facet>#{v.brand}</h:column>
+                    <h:column><f:facet name="header">Action</f:facet>
+                        <h:commandButton id="remove" value="Supprimer" action="#{profileBean.removeVehicle(v.id)}"
+                                         onclick="return confirm('Supprimer ce véhicule ?')"
+                                         pt:aria-label="Supprimer #{v.plate}"/>
+                    </h:column>
+                </h:dataTable>
+            </h:form>
+
+            <h2>Ajouter un véhicule</h2>
+            <h:form id="add" styleClass="login">
+                <h:outputLabel for="plate" value="Plaque (ex. 12345-A-6)"/>
+                <h:inputText id="plate" value="#{profileBean.plate}" required="true" maxlength="20"
+                             requiredMessage="La plaque est obligatoire"/>
+                <h:message for="plate" styleClass="ko"/>
+
+                <h:outputLabel for="category" value="Catégorie"/>
+                <h:selectOneMenu id="category" value="#{profileBean.category}">
+                    <f:selectItems value="#{profileBean.categories}" var="c" itemValue="#{c}"
+                                   itemLabel="#{m01['category.'.concat(c.name())]}"/>
+                </h:selectOneMenu>
+
+                <h:outputLabel for="brand" value="Marque (facultatif)"/>
+                <h:inputText id="brand" value="#{profileBean.brand}" maxlength="60"/>
+
+                <h:commandButton id="submit" value="Ajouter" action="#{profileBean.addVehicle}"/>
+            </h:form>
+        </ui:fragment>
     </ui:define>
 </ui:composition>

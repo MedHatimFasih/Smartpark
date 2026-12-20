@@ -1,1 +1,7 @@
 /* Styles de M1 - Authentification et utilisateurs */
+.login select { padding: .55rem; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+.table { width: 100%; max-width: 720px; border-collapse: collapse; }
+.table th, .table td { padding: .5rem .6rem; border-bottom: 1px solid var(--line); text-align: left; }
+@media (max-width: 720px) { .table th, .table td { padding: .4rem .25rem; } .table input[type=submit] { padding: .4rem .5rem; } }
+.table td input[type=submit] { margin: .1rem .2rem .1rem 0; }
+.audit { max-width: none; font-size: .9rem; }

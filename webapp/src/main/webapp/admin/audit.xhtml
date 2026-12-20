@@ -1,5 +1,6 @@
 <ui:composition xmlns="http://www.w3.org/1999/xhtml"
                 xmlns:h="jakarta.faces.html" xmlns:ui="jakarta.faces.facelets" xmlns:f="jakarta.faces.core" xmlns:p="http://primefaces.org/ui"
+                xmlns:pt="jakarta.faces.passthrough"
                 template="/WEB-INF/templates/layout.xhtml">
     <ui:param name="pageTitle" value="Journal d'audit"/>
     <ui:define name="head">
@@ -7,7 +8,18 @@
     </ui:define>
     <ui:define name="content">
         <h1>Journal d'audit</h1>
-        <p class="todo"><strong>À développer</strong> · M1 · Ahmed · Sprint 2</p>
-        <p>Journal d'audit.</p>
+        <p>Les 200 dernières lignes, de la plus récente à la plus ancienne. Heures en UTC.</p>
+        <h:dataTable value="#{auditBean.entries}" var="a" styleClass="table audit">
+            <h:column><f:facet name="header">Date</f:facet>
+                <h:outputText value="#{a.createdAt}"><f:convertDateTime type="localDateTime" pattern="dd/MM/yyyy HH:mm:ss"/></h:outputText>
+            </h:column>
+            <h:column><f:facet name="header">Compte</f:facet>#{empty a.user ? '—' : a.user.email}</h:column>
+            <h:column><f:facet name="header">Action</f:facet>#{a.action}</h:column>
+            <h:column><f:facet name="header">Résultat</f:facet>
+                <h:outputText value="#{a.result}" styleClass="#{a.result eq 'SUCCESS' ? 'ok' : 'ko'}"/>
+            </h:column>
+            <h:column><f:facet name="header">Détails</f:facet>#{a.details}</h:column>
+            <h:column><f:facet name="header">Adresse IP</f:facet>#{a.ipAddress}</h:column>
+        </h:dataTable>
     </ui:define>
 </ui:composition>

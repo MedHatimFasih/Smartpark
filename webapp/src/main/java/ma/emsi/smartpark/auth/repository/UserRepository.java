@@ -7,6 +7,7 @@ import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.PersistenceException;
 import java.sql.SQLIntegrityConstraintViolationException;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import ma.emsi.smartpark.auth.model.Role;
@@ -20,6 +21,14 @@ public class UserRepository {
 
     @PersistenceContext(unitName = "smartparkPU")
     private EntityManager em;
+
+    public List<User> findAll() {
+        return em.createQuery("SELECT u FROM User u ORDER BY u.role.name, u.email", User.class).getResultList();
+    }
+
+    public Optional<User> findById(long id) {
+        return Optional.ofNullable(em.find(User.class, id));
+    }
 
     public Optional<User> findByEmail(String email) {
         return em.createQuery("SELECT u FROM User u WHERE u.email = :email", User.class)
@@ -51,13 +60,21 @@ public class UserRepository {
             em.persist(user);
             em.flush();
         } catch (PersistenceException e) {
-            for (Throwable cause = e; cause != null; cause = cause.getCause()) {
-                if (cause instanceof SQLIntegrityConstraintViolationException) {
-                    throw emailTaken();
-                }
+            if (isConstraintViolation(e)) {
+                throw emailTaken();
             }
             throw e;
         }
+    }
+
+    /** Vrai si MySQL a refusé l'écriture à cause d'une contrainte (valeur unique, clé étrangère). */
+    static boolean isConstraintViolation(PersistenceException error) {
+        for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            if (cause instanceof SQLIntegrityConstraintViolationException) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static BusinessException emailTaken() {
