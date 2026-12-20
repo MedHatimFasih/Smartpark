@@ -32,9 +32,7 @@ public class RegistrationService {
         String normalizedEmail = email == null ? "" : email.strip().toLowerCase(Locale.ROOT);
 
         check(normalizedEmail.length() <= 190 && EMAIL.matcher(normalizedEmail).matches(), "Adresse e-mail invalide");
-        check(password != null && password.length() >= 8, "Le mot de passe doit contenir au moins 8 caractères");
-        // BCrypt ignore tout ce qui dépasse 72 octets
-        check(password.getBytes(StandardCharsets.UTF_8).length <= 72, "Le mot de passe est trop long");
+        checkPassword(password);
 
         if (users.findByEmail(normalizedEmail).isPresent()) {
             throw UserRepository.emailTaken();
@@ -42,6 +40,12 @@ public class RegistrationService {
         User user = new User(users.findRole(role), normalizedEmail, PasswordHasher.hash(password), name);
         users.add(user);
         return user;
+    }
+
+    static void checkPassword(String password) {
+        check(password != null && password.length() >= 8, "Le mot de passe doit contenir au moins 8 caractères");
+        // BCrypt ignore tout ce qui dépasse 72 octets
+        check(password.getBytes(StandardCharsets.UTF_8).length <= 72, "Le mot de passe est trop long");
     }
 
     static String validName(String fullName) {

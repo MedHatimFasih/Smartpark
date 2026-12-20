@@ -1,5 +1,6 @@
 package ma.emsi.smartpark.common.error;
 
+import jakarta.ws.rs.ProcessingException;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
@@ -31,6 +32,10 @@ public class ApiExceptionMapper implements ExceptionMapper<Throwable> {
         Throwable cause = error;
         while (cause != null && !(cause instanceof BusinessException) && !(cause instanceof WebApplicationException)) {
             cause = cause.getCause();
+        }
+        if (cause == null && error instanceof ProcessingException) {
+            // JSON illisible ou valeur inconnue (par exemple une catégorie qui n'existe pas)
+            cause = new BusinessException(400, "INVALID_JSON", "Corps JSON invalide");
         }
         if (cause instanceof BusinessException business) {
             status = business.getHttpStatus();

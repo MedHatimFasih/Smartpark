@@ -6,6 +6,7 @@ USE smartpark;
 
 -- Migrations, dans l'ordre des noms
 SOURCE migrations/20261220_1600_m0_schema_initial.sql
+SOURCE migrations/20261220_2100_m1_reinitialisation_mot_de_passe.sql
 
 -- Jeu d'essai
 SOURCE seed/01_jeu_essai.sql
