@@ -2,6 +2,7 @@ package ma.emsi.smartpark.auth.repository;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.PersistenceException;
 import java.sql.SQLIntegrityConstraintViolationException;
@@ -23,6 +24,16 @@ public class UserRepository {
     public Optional<User> findByEmail(String email) {
         return em.createQuery("SELECT u FROM User u WHERE u.email = :email", User.class)
                 .setParameter("email", email)
+                .getResultList()
+                .stream()
+                .findFirst();
+    }
+
+    /** Verrouille la ligne : des essais de connexion simultanés sont comptés un par un. */
+    public Optional<User> findByEmailForUpdate(String email) {
+        return em.createQuery("SELECT u FROM User u WHERE u.email = :email", User.class)
+                .setParameter("email", email)
+                .setLockMode(LockModeType.PESSIMISTIC_WRITE)
                 .getResultList()
                 .stream()
                 .findFirst();

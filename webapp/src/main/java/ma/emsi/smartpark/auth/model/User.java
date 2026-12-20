@@ -30,6 +30,9 @@ public class User extends BaseEntity {
     @Column(name = "enabled", nullable = false)
     private boolean enabled;
 
+    @Column(name = "failed_logins", nullable = false)
+    private int failedLogins;
+
     @Column(name = "locked_until")
     private LocalDateTime lockedUntil;
 
@@ -65,7 +68,19 @@ public class User extends BaseEntity {
         return enabled;
     }
 
+    public int getFailedLogins() {
+        return failedLogins;
+    }
+
+    public void setFailedLogins(int failedLogins) {
+        this.failedLogins = failedLogins;
+    }
+
     public LocalDateTime getLockedUntil() {
         return lockedUntil;
+    }
+
+    public void setLockedUntil(LocalDateTime lockedUntil) {
+        this.lockedUntil = lockedUntil;
     }
 }

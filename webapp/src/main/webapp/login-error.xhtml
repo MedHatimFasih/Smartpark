@@ -5,6 +5,7 @@
     <ui:define name="content">
         <h1>Connexion</h1>
         <p class="ko">E-mail ou mot de passe incorrect.</p>
+        <p>Après 5 échecs de suite, le compte est bloqué pendant 15 minutes.</p>
         <form method="post" action="#{request.contextPath}/j_security_check" class="login">
             <label for="j_username">E-mail</label>
             <input type="email" id="j_username" name="j_username" required="required" autocomplete="username"/>
