@@ -1,1 +1,35 @@
 /* Styles de M5 - Réservation intelligente */
+.hint { color: #4a5563; font-size: .9rem; }
+.empty { display: block; color: #4a5563; margin-bottom: 1rem; }
+.button-link { display: inline-block; padding: .5rem 1rem; border-radius: 6px; background: var(--teal); color: #fff; text-decoration: none; }
+button.secondary, input.secondary { background: #fff; color: var(--teal); border: 1px solid var(--teal); }
+.card { border: 1px solid var(--line); border-radius: 8px; padding: 1rem; max-width: 640px; background: #fff; }
+.card.success { border-left: 4px solid #1b6b3a; }
+.grid { display: grid; grid-template-columns: max-content 1fr; gap: .5rem .75rem; align-items: center; margin-bottom: .75rem; }
+.grid input, .grid select, .filters input, .filters select { padding: .45rem; border: 1px solid var(--line); border-radius: 6px; }
+.steps { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; padding: 0; margin: 0 0 1rem; }
+.steps li { padding: .3rem .75rem; border-radius: 999px; background: var(--pale); color: #4a5563; }
+.steps li.current { background: var(--navy); color: #fff; font-weight: 600; }
+.proposal { display: grid; gap: .15rem; padding: .6rem .75rem; border: 1px solid var(--line); border-radius: 8px; margin-bottom: .5rem; }
+.proposal.best { border-left: 4px solid var(--teal); background: var(--pale); }
+.actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; }
+.reservations, .parkings { list-style: none; padding: 0; display: grid; gap: .6rem; }
+.reservation { padding: .75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.reservation.status-CONFIRMEE, .reservation.status-EN_COURS { border-left: 4px solid var(--teal); }
+.reservation.status-ANNULEE, .reservation.status-EXPIREE { color: #4a5563; }
+.resa-head { display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+.resa-meta { color: #4a5563; font-size: .9rem; margin: .2rem 0; }
+.badge { padding: 0 .5rem; border-radius: 999px; background: var(--pale); border: 1px solid var(--line); font-size: .85rem; }
+.history { margin: .3rem 0; padding-left: 1.2rem; font-size: .9rem; }
+details { margin: .3rem 0 .5rem; }
+.filters { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; margin-bottom: 1rem; }
+.filter { display: grid; gap: .2rem; }
+.filter.check { display: flex; align-items: center; gap: .4rem; }
+.map { height: 380px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 1rem; }
+.parkings li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem;
+               padding: .6rem .75rem; border: 1px solid var(--line); border-radius: 8px; }
+.free { font-weight: 600; color: #1b6b3a; }
+@media (max-width: 720px) {
+    .grid { grid-template-columns: 1fr; }
+    .map { height: 280px; }
+}

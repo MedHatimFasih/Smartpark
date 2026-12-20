@@ -1,5 +1,6 @@
 package ma.emsi.smartpark.common.error;
 
+import jakarta.persistence.OptimisticLockException;
 import jakarta.ws.rs.ProcessingException;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Context;
@@ -33,6 +34,10 @@ public class ApiExceptionMapper implements ExceptionMapper<Throwable> {
         while (cause != null && !(cause instanceof BusinessException) && !(cause instanceof WebApplicationException)) {
             cause = cause.getCause();
         }
+        if (cause == null && hasCause(error, OptimisticLockException.class)) {
+            // @Version : quelqu'un a modifié la même ligne en même temps
+            cause = new BusinessException(409, "CONCURRENT_UPDATE", "Modifié en même temps par quelqu'un d'autre, réessayez");
+        }
         if (cause == null && error instanceof ProcessingException) {
             // JSON illisible ou valeur inconnue (par exemple une catégorie qui n'existe pas)
             cause = new BusinessException(400, "INVALID_JSON", "Corps JSON invalide");
@@ -50,5 +55,14 @@ public class ApiExceptionMapper implements ExceptionMapper<Throwable> {
         }
         ErrorResponse body = new ErrorResponse(Instant.now().toString(), status, code, message, uriInfo.getPath(), traceId);
         return Response.status(status).type(MediaType.APPLICATION_JSON).entity(body).build();
+    }
+
+    private static boolean hasCause(Throwable error, Class<? extends Throwable> type) {
+        for (Throwable t = error; t != null; t = t.getCause()) {
+            if (type.isInstance(t)) {
+                return true;
+            }
+        }
+        return false;
     }
 }

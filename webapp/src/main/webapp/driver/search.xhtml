@@ -1,13 +1,73 @@
 <ui:composition xmlns="http://www.w3.org/1999/xhtml"
                 xmlns:h="jakarta.faces.html" xmlns:ui="jakarta.faces.facelets" xmlns:f="jakarta.faces.core" xmlns:p="http://primefaces.org/ui"
+                xmlns:pt="jakarta.faces.passthrough"
                 template="/WEB-INF/templates/layout.xhtml">
     <ui:param name="pageTitle" value="Rechercher"/>
     <ui:define name="head">
+        <link rel="stylesheet" href="#{request.contextPath}/resources/vendor/leaflet/leaflet.css"/>
+        <script src="#{request.contextPath}/resources/vendor/leaflet/leaflet.js"></script>
         <h:outputStylesheet library="css" name="m05.css"/>
+        <h:outputScript library="js" name="m05.js" target="head"/>
     </ui:define>
     <ui:define name="content">
-        <h1>Rechercher</h1>
-        <p class="todo"><strong>À développer</strong> · M5 · Ahmed · Sprint 4</p>
-        <p>Carte, liste et filtres.</p>
+        <h1>Rechercher un parking</h1>
+        <h:form id="search" styleClass="filters">
+            <h:inputHidden id="lat" value="#{searchBean.latitude}"/>
+            <h:inputHidden id="lon" value="#{searchBean.longitude}"/>
+            <div class="filter">
+                <h:outputLabel for="name" value="Nom"/>
+                <h:inputText id="name" value="#{searchBean.name}" maxlength="120" pt:placeholder="ex. Gare"/>
+            </div>
+            <div class="filter">
+                <h:outputLabel for="radius" value="Rayon"/>
+                <h:selectOneMenu id="radius" value="#{searchBean.radius}">
+                    <f:selectItem itemValue="500" itemLabel="500 m"/>
+                    <f:selectItem itemValue="1000" itemLabel="1 km"/>
+                    <f:selectItem itemValue="2000" itemLabel="2 km"/>
+                    <f:selectItem itemValue="5000" itemLabel="5 km"/>
+                    <f:selectItem itemValue="20000" itemLabel="20 km"/>
+                </h:selectOneMenu>
+            </div>
+            <div class="filter">
+                <h:outputLabel for="category" value="Catégorie"/>
+                <h:selectOneMenu id="category" value="#{searchBean.category}">
+                    <f:selectItem itemValue="#{null}" itemLabel="Toutes"/>
+                    <f:selectItems value="#{searchBean.categories}" var="c" itemValue="#{c}" itemLabel="#{m05['category.' += c]}"/>
+                </h:selectOneMenu>
+            </div>
+            <label class="filter check">
+                <h:selectBooleanCheckbox id="available" value="#{searchBean.onlyAvailable}"/> Places libres seulement
+            </label>
+            <div class="filter actions">
+                <button type="button" class="secondary" onclick="smartparkLocate('search', this)">Me localiser</button>
+                <h:commandButton id="go" value="Rechercher" action="#{searchBean.search}"/>
+            </div>
+            <span class="locate-status" aria-live="polite"></span>
+        </h:form>
+
+        <div id="map" class="map" role="region" aria-label="Carte des parkings"
+             data-lat="#{searchBean.latitude}" data-lon="#{searchBean.longitude}" data-radius="#{searchBean.radius}"
+             data-results="#{searchBean.resultsJson}"></div>
+
+        <h:panelGroup rendered="#{searchBean.results != null}">
+            <h2>Résultats</h2>
+            <h:outputText value="Aucun parking ne correspond." styleClass="empty" rendered="#{empty searchBean.results}"/>
+            <h:form id="results">
+            <ul class="parkings">
+                <ui:repeat value="#{searchBean.results}" var="p">
+                    <li>
+                        <div><strong>#{p.name}</strong><br/><span class="hint">#{p.address} · #{p.distanceMeters} m</span></div>
+                        <div class="free">#{p.freeSpots} place(s) libre(s)</div>
+                        <div class="actions">
+                            <h:commandButton id="favorite" value="☆ Favori" styleClass="secondary" action="#{searchBean.addFavorite(p.id)}"/>
+                            <h:link outcome="/driver/reserve" value="Réserver ici" styleClass="button-link">
+                                <f:param name="parking" value="#{p.id}"/>
+                            </h:link>
+                        </div>
+                    </li>
+                </ui:repeat>
+            </ul>
+            </h:form>
+        </h:panelGroup>
     </ui:define>
 </ui:composition>

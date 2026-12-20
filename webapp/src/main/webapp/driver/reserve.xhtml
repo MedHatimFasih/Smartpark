@@ -1,13 +1,78 @@
 <ui:composition xmlns="http://www.w3.org/1999/xhtml"
                 xmlns:h="jakarta.faces.html" xmlns:ui="jakarta.faces.facelets" xmlns:f="jakarta.faces.core" xmlns:p="http://primefaces.org/ui"
+                xmlns:pt="jakarta.faces.passthrough"
                 template="/WEB-INF/templates/layout.xhtml">
     <ui:param name="pageTitle" value="Réserver"/>
     <ui:define name="head">
         <h:outputStylesheet library="css" name="m05.css"/>
+        <h:outputScript library="js" name="m05.js" target="head"/>
     </ui:define>
     <ui:define name="content">
-        <h1>Réserver</h1>
-        <p class="todo"><strong>À développer</strong> · M5 · Ahmed · Sprint 4</p>
-        <p>Assistant de réservation en 3 écrans.</p>
+        <h1>Réserver une place</h1>
+        <ol class="steps" aria-label="Étapes">
+            <li class="#{reserveBean.step == 1 ? 'current' : ''}">1. Créneau</li>
+            <li class="#{reserveBean.step == 2 ? 'current' : ''}">2. Place et prix</li>
+            <li class="#{reserveBean.step == 3 ? 'current' : ''}">3. Confirmation</li>
+        </ol>
+
+        <h:form id="reserve" styleClass="once">
+            <h:panelGroup layout="block" styleClass="card" rendered="#{reserveBean.step == 1}">
+                <h:outputText value="Ajoutez d'abord un véhicule dans votre profil." styleClass="empty"
+                              rendered="#{empty reserveBean.vehicles}"/>
+                <div class="grid">
+                    <h:outputLabel for="vehicle" value="Véhicule"/>
+                    <h:selectOneMenu id="vehicle" value="#{reserveBean.vehicleId}">
+                        <f:selectItems value="#{reserveBean.vehicles}" var="v" itemValue="#{v.id()}"
+                                       itemLabel="#{v.plate()} (#{m05['category.' += v.category()]})"/>
+                    </h:selectOneMenu>
+                    <h:outputLabel for="date" value="Date"/>
+                    <h:inputText id="date" value="#{reserveBean.date}" required="true" requiredMessage="Date obligatoire" pt:type="date"/>
+                    <h:outputLabel for="start" value="Début (heure du Maroc)"/>
+                    <h:inputText id="start" value="#{reserveBean.startTime}" required="true" requiredMessage="Heure de début obligatoire" pt:type="time"/>
+                    <h:outputLabel for="end" value="Fin"/>
+                    <h:inputText id="end" value="#{reserveBean.endTime}" required="true" requiredMessage="Heure de fin obligatoire" pt:type="time"/>
+                    <h:outputLabel for="profile" value="Priorité"/>
+                    <h:selectOneMenu id="profile" value="#{reserveBean.profile}">
+                        <f:selectItems value="#{reserveBean.profiles}" var="p" itemValue="#{p}" itemLabel="#{p}"/>
+                    </h:selectOneMenu>
+                </div>
+                <h:inputHidden id="lat" value="#{reserveBean.latitude}"/>
+                <h:inputHidden id="lon" value="#{reserveBean.longitude}"/>
+                <h:inputHidden id="parking" value="#{reserveBean.parkingId}"/>
+                <p class="hint">
+                    <h:outputText value="Parking choisi depuis la recherche." rendered="#{reserveBean.parkingId != null}"/>
+                    <h:panelGroup rendered="#{reserveBean.parkingId == null}">
+                        <button type="button" class="secondary" onclick="smartparkLocate('reserve', this)">Me localiser</button>
+                        <span class="locate-status" aria-live="polite"></span>
+                    </h:panelGroup>
+                </p>
+                <h:commandButton id="next" value="Voir la place proposée" action="#{reserveBean.propose}"
+                                 disabled="#{empty reserveBean.vehicles}"/>
+            </h:panelGroup>
+
+            <h:panelGroup layout="block" styleClass="card" rendered="#{reserveBean.step == 2}">
+                <h2>Place proposée</h2>
+                <ui:repeat value="#{reserveBean.proposals}" var="p" varStatus="s">
+                    <div class="#{s.first ? 'proposal best' : 'proposal'}">
+                        <strong>#{s.first ? 'Meilleure place : ' : 'Autre choix : '}#{p.parkingName} · place #{p.spotNumber}</strong>
+                        <span>#{m05['category.' += p.category]} · #{p.distanceMeters} m · #{p.total} DH pour le créneau</span>
+                    </div>
+                </ui:repeat>
+                <p class="hint">La meilleure place libre au moment de confirmer vous est attribuée ; le prix est garanti.</p>
+                <div class="actions">
+                    <h:commandButton id="back" value="Modifier" styleClass="secondary" action="#{reserveBean.back}" immediate="true"/>
+                    <h:commandButton id="confirm" value="Confirmer la réservation" action="#{reserveBean.confirm}"/>
+                </div>
+            </h:panelGroup>
+
+            <h:panelGroup layout="block" styleClass="card success" rendered="#{reserveBean.step == 3}">
+                <h2>Réservation confirmée</h2>
+                <p><strong>#{reserveBean.confirmedPlace}</strong></p>
+                <p>Du #{reserveBean.confirmedStart} au #{reserveBean.confirmedEnd}</p>
+                <p>Prix garanti : #{reserveBean.confirmedPrice} DH</p>
+                <p class="hint">Présentez-vous au plus tard 15 min après le début, sinon la réservation expire.</p>
+                <h:link outcome="/driver/reservations" value="Voir mes réservations" styleClass="button-link"/>
+            </h:panelGroup>
+        </h:form>
     </ui:define>
 </ui:composition>

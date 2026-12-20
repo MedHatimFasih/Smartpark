@@ -1,0 +1,389 @@
+package ma.emsi.smartpark.reservation.service;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+import ma.emsi.smartpark.common.enums.NotificationType;
+import ma.emsi.smartpark.common.enums.ReservationStatus;
+import ma.emsi.smartpark.common.enums.RoleName;
+import ma.emsi.smartpark.common.enums.SpotCategory;
+import ma.emsi.smartpark.common.enums.SpotStatus;
+import ma.emsi.smartpark.common.error.BusinessException;
+import ma.emsi.smartpark.contract.NotificationService;
+import ma.emsi.smartpark.contract.ParkingQueryService;
+import ma.emsi.smartpark.contract.PricingService;
+import ma.emsi.smartpark.contract.UserContext;
+import ma.emsi.smartpark.contract.dto.ParkingSummary;
+import ma.emsi.smartpark.contract.dto.Quote;
+import ma.emsi.smartpark.contract.dto.SpotSummary;
+import ma.emsi.smartpark.reservation.model.Reservation;
+import ma.emsi.smartpark.reservation.model.ReservationHistory;
+import ma.emsi.smartpark.reservation.repository.ReservationLookups;
+import ma.emsi.smartpark.reservation.repository.ReservationLookups.SpotLabel;
+import ma.emsi.smartpark.reservation.repository.ReservationRepository;
+import ma.emsi.smartpark.reservation.service.ScoringService.Candidate;
+import ma.emsi.smartpark.reservation.service.ScoringService.Scored;
+
+/**
+ * Réservation intelligente : proposition par le score, réservation sans doublon, annulation, prolongation, expiration.
+ * Les parkings (M2) et les devis (M6) viennent d'Idriss : tant qu'ils manquent, ces étapes répondent 503
+ * et s'activent toutes seules à leur livraison.
+ */
+@ApplicationScoped
+public class ReservationService {
+
+    /** Les dates sont stockées en UTC ; les conducteurs saisissent et lisent l'heure du Maroc. */
+    public static final ZoneId LOCAL_ZONE = ZoneId.of("Africa/Casablanca");
+    static final String OPERATION = "RESERVATION_CREATE";
+    static final int MAX_TRIES = 3;
+    static final int ALTERNATIVES = 2;
+    static final Duration MIN_DURATION = Duration.ofMinutes(15);
+    static final Duration MAX_DURATION = Duration.ofHours(24);
+    static final Duration MAX_ADVANCE = Duration.ofDays(30);
+    static final Duration FREE_CANCEL_BEFORE = Duration.ofMinutes(15);
+    static final Duration EXPIRE_AFTER = Duration.ofMinutes(15);
+    static final int DEFAULT_RADIUS = 2000;
+    static final int MAX_RADIUS = 20000;
+    static final int LIST_SIZE = 100;
+    private static final DateTimeFormatter DISPLAY = DateTimeFormatter.ofPattern("dd/MM/yyyy 'à' HH:mm", Locale.FRANCE);
+
+    /** Demande de réservation ; dates en UTC. parkingId : parking choisi, sinon recherche autour de la position. */
+    public record ReservationRequest(long vehicleId, LocalDateTime start, LocalDateTime end,
+                                     Double latitude, Double longitude, Long parkingId, String profile, Integer radiusMeters) {
+    }
+
+    /** Réservation créée (ou retrouvée par sa clé), et les places suivantes du classement. */
+    public record Booking(Reservation reservation, SpotLabel spot, List<Scored> alternatives, boolean replayed) {
+    }
+
+    @Inject
+    private ReservationRepository reservations;
+
+    @Inject
+    private ReservationLookups lookups;
+
+    @Inject
+    private UserContext userContext;
+
+    @Inject
+    private NotificationService notifications;
+
+    @Inject
+    private Instance<ParkingQueryService> parkings;
+
+    @Inject
+    private Instance<PricingService> pricing;
+
+    // ---------- recherche et proposition ----------
+
+    /** Parkings proches (M2), filtrés par nom et disponibilité. */
+    public List<ParkingSummary> searchParkings(double latitude, double longitude, Integer radiusMeters,
+                                               SpotCategory category, boolean onlyAvailable, String name) {
+        ParkingQueryService query = require(parkings, "La recherche des parkings (module M2)");
+        String filter = name == null ? "" : name.strip().toLowerCase(Locale.ROOT);
+        return query.findNearby(latitude, longitude, radius(radiusMeters), category).stream()
+                .filter(p -> !onlyAvailable || p.freeSpots() > 0)
+                .filter(p -> filter.isEmpty() || p.name().toLowerCase(Locale.ROOT).contains(filter))
+                .toList();
+    }
+
+    /** Places compatibles et libres sur le créneau, de la meilleure à la moins bonne. */
+    @Transactional
+    public List<Scored> propose(ReservationRequest request) {
+        long userId = requireDriver();
+        validate(request);
+        SpotCategory category = lookups.vehicles(userId).stream().filter(v -> v.id() == request.vehicleId())
+                .findFirst().orElseThrow(() -> BusinessException.notFound("Véhicule introuvable")).category();
+        return rank(request, category);
+    }
+
+    private List<Scored> rank(ReservationRequest request, SpotCategory category) {
+        ParkingQueryService parkingQuery = require(parkings, "La recherche des parkings (module M2)");
+        PricingService pricingService = require(pricing, "Le calcul du prix (module M6)");
+
+        List<ParkingSummary> chosen;
+        if (request.parkingId() != null) {
+            chosen = List.of(parkingQuery.findById(request.parkingId()).orElseThrow(() -> BusinessException.notFound("Parking introuvable")));
+        } else {
+            if (request.latitude() == null || request.longitude() == null) {
+                throw invalid("Indiquez votre position ou choisissez un parking");
+            }
+            chosen = parkingQuery.findNearby(request.latitude(), request.longitude(), radius(request.radiusMeters()), category);
+        }
+
+        List<Candidate> candidates = new ArrayList<>();
+        for (ParkingSummary parking : chosen) {
+            List<SpotSummary> spots = parkingQuery.findSpots(parking.id()).stream()
+                    .filter(s -> s.status() != SpotStatus.INDISPONIBLE)
+                    .filter(s -> ScoringService.categoryPenalty(category, s.category()) != null)
+                    .toList();
+            Set<Long> busy = reservations.busySpots(spots.stream().map(SpotSummary::id).toList(), request.start(), request.end());
+            double distance = request.latitude() == null || request.longitude() == null ? 0
+                    : ScoringService.haversineMeters(request.latitude(), request.longitude(), parking.latitude(), parking.longitude());
+            Map<SpotCategory, Quote> quotes = new EnumMap<>(SpotCategory.class);
+            for (SpotSummary spot : spots) {
+                if (busy.contains(spot.id())) {
+                    continue;
+                }
+                Quote quote = quotes.computeIfAbsent(spot.category(),
+                        c -> pricingService.quote(parking.id(), c, request.start(), request.end(), userContext.currentUserId()));
+                candidates.add(new Candidate(spot.id(), spot.number(), parking.id(), parking.name(), spot.category(), distance,
+                        quote.hourlyRate(), spot.walkingMeters(), quote.pricingRuleId(), quote.total()));
+            }
+        }
+        return ScoringService.rank(candidates, category, lookups.weights(request.profile()));
+    }
+
+    // ---------- réservation ----------
+
+    /**
+     * Réserve la meilleure place libre. Même clé = même réservation (double clic, rafraîchissement, nouvel envoi de l'API).
+     * Sous verrou : la place (PESSIMISTIC_WRITE) puis contrôle de chevauchement ; place prise entre-temps : la suivante, 3 essais.
+     */
+    @Transactional
+    public Booking reserve(ReservationRequest request, String idempotencyKey) {
+        long userId = requireDriver();
+        String key = idempotencyKey == null ? "" : idempotencyKey.strip();
+        if (key.isEmpty() || key.length() > 80) {
+            throw invalid("Clé d'idempotence obligatoire (80 caractères au plus)");
+        }
+        validate(request);
+        LocalDateTime now = now();
+        if (!reservations.claimKey(userId, OPERATION, key, now)) {
+            Reservation existing = reservations.keyResource(userId, OPERATION, key).flatMap(reservations::findByIdForUpdate)
+                    .orElseThrow(() -> BusinessException.conflict("DUPLICATE_REQUEST", "Cette demande a déjà été traitée"));
+            return new Booking(existing, lookups.spotLabels(List.of(existing.getSpotId())).get(existing.getSpotId()), List.of(), true);
+        }
+
+        SpotCategory category = lookups.lockVehicle(request.vehicleId(), userId)
+                .orElseThrow(() -> BusinessException.notFound("Véhicule introuvable"));
+        if (reservations.countVehicleOverlapping(request.vehicleId(), request.start(), request.end(), 0) > 0) {
+            throw BusinessException.conflict("VEHICLE_BUSY", "Ce véhicule a déjà une réservation sur ce créneau");
+        }
+        List<Scored> ranked = rank(request, category);
+        if (ranked.isEmpty()) {
+            throw BusinessException.conflict("NO_SPOT", "Aucune place disponible pour ce créneau");
+        }
+        for (int i = 0; i < Math.min(MAX_TRIES, ranked.size()); i++) {
+            Candidate c = ranked.get(i).candidate();
+            if (!lookups.lockUsableSpot(c.spotId())
+                    || reservations.countOverlapping(c.spotId(), request.start(), request.end(), 0) > 0) {
+                continue;
+            }
+            Reservation reservation = new Reservation(userId, request.vehicleId(), c.spotId(), c.pricingRuleId(),
+                    request.start(), request.end(), c.total());
+            reservations.add(reservation);
+            reservations.addHistory(new ReservationHistory(reservation.getId(), ReservationStatus.CONFIRMEE, userId, null));
+            reservations.setKeyResource(userId, OPERATION, key, reservation.getId());
+            // Envoyée seulement si la transaction est validée (M9)
+            notifications.notifyUser(userId, NotificationType.RESERVATION_CONFIRMED, "Réservation confirmée",
+                    "Place " + c.spotNumber() + " au " + c.parkingName() + ", le " + local(request.start())
+                            + " (heure du Maroc). Prix garanti : " + price(c.total()) + " DH.");
+            List<Scored> alternatives = ranked.stream().skip(i + 1L).limit(ALTERNATIVES).toList();
+            SpotLabel label = new SpotLabel(c.spotId(), c.spotNumber(), c.parkingId(), c.parkingName(), c.category());
+            return new Booking(reservation, label, alternatives, false);
+        }
+        throw BusinessException.conflict("SPOT_TAKEN", "Place plus disponible : elle vient d'être réservée, réessayez");
+    }
+
+    // ---------- consultation ----------
+
+    /** Réservations visibles : les siennes (conducteur), celles de ses parkings (gestionnaire), toutes (administrateur). */
+    public List<Reservation> list() {
+        RoleName role = userContext.currentRole();
+        return switch (role) {
+            case DRIVER -> reservations.findByUser(userContext.currentUserId(), LIST_SIZE);
+            case ADMIN -> reservations.findLatest(LIST_SIZE);
+            case MANAGER -> reservations.findBySpots(lookups.spotsOfParkings(userContext.assignedParkingIds()), LIST_SIZE);
+            default -> throw new BusinessException(403, "FORBIDDEN", "Accès refusé");
+        };
+    }
+
+    public Reservation get(long reservationId) {
+        Reservation reservation = reservations.findById(reservationId)
+                .orElseThrow(() -> BusinessException.notFound("Réservation introuvable"));
+        if (!canSee(reservation)) {
+            throw BusinessException.notFound("Réservation introuvable");
+        }
+        return reservation;
+    }
+
+    public List<ReservationHistory> history(List<Long> reservationIds) {
+        return reservations.history(reservationIds);
+    }
+
+    public Map<Long, SpotLabel> spotLabels(List<Reservation> list) {
+        return lookups.spotLabels(list.stream().map(Reservation::getSpotId).collect(Collectors.toSet()));
+    }
+
+    public Map<Long, String> plates(List<Reservation> list) {
+        return lookups.plates(list.stream().map(Reservation::getVehicleId).collect(Collectors.toSet()));
+    }
+
+    public List<ReservationLookups.VehicleOption> myVehicles() {
+        return lookups.vehicles(requireDriver());
+    }
+
+    public List<String> profiles() {
+        return lookups.profiles();
+    }
+
+    /** Le conducteur peut encore annuler gratuitement. */
+    public boolean cancellable(Reservation reservation) {
+        return reservation.getStatus() == ReservationStatus.CONFIRMEE
+                && now().isBefore(reservation.getStartTime().minus(FREE_CANCEL_BEFORE));
+    }
+
+    // ---------- annulation, prolongation, expiration ----------
+
+    /** Conducteur : la sienne, jusqu'à 15 min avant le début. Administrateur et gestionnaire (ses parkings) : à tout moment. */
+    @Transactional
+    public void cancel(long reservationId, String reason) {
+        Reservation reservation = reservations.findByIdForUpdate(reservationId)
+                .filter(this::canSee)
+                .orElseThrow(() -> BusinessException.notFound("Réservation introuvable"));
+        if (reservation.getStatus() != ReservationStatus.CONFIRMEE) {
+            throw BusinessException.conflict("NOT_CANCELLABLE", "Seule une réservation confirmée peut être annulée");
+        }
+        RoleName role = userContext.currentRole();
+        if (role == RoleName.DRIVER && !cancellable(reservation)) {
+            throw BusinessException.conflict("CANCEL_TOO_LATE", "Annulation impossible moins de 15 min avant le début");
+        }
+        if (role == RoleName.AGENT) {
+            throw new BusinessException(403, "FORBIDDEN", "Accès refusé");
+        }
+        String text = reason == null || reason.isBlank() ? null : reason.strip();
+        if (text != null && text.length() > 255) {
+            throw invalid("Motif trop long (255 caractères au plus)");
+        }
+        reservation.changeStatus(ReservationStatus.ANNULEE);
+        reservations.addHistory(new ReservationHistory(reservation.getId(), ReservationStatus.ANNULEE, userContext.currentUserId(), text));
+    }
+
+    /** [S] Prolonger sa réservation si la place reste libre ; le nouveau prix vient du devis (M6). */
+    @Transactional
+    public Reservation extend(long reservationId, LocalDateTime newEnd) {
+        long userId = requireDriver();
+        Reservation reservation = reservations.findByIdForUpdate(reservationId)
+                .filter(r -> r.getUserId() == userId)
+                .orElseThrow(() -> BusinessException.notFound("Réservation introuvable"));
+        if (reservation.getStatus() != ReservationStatus.CONFIRMEE && reservation.getStatus() != ReservationStatus.EN_COURS) {
+            throw BusinessException.conflict("NOT_EXTENDABLE", "Seule une réservation confirmée ou en cours peut être prolongée");
+        }
+        if (newEnd == null || !newEnd.isAfter(reservation.getEndTime()) || !newEnd.isAfter(now())) {
+            throw invalid("La nouvelle fin doit être après la fin actuelle");
+        }
+        if (Duration.between(reservation.getStartTime(), newEnd).compareTo(MAX_DURATION) > 0) {
+            throw invalid("Une réservation dure 24 h au plus");
+        }
+        PricingService pricingService = require(pricing, "Le calcul du prix (module M6)");
+        if (!lookups.lockUsableSpot(reservation.getSpotId())
+                || reservations.countOverlapping(reservation.getSpotId(), reservation.getStartTime(), newEnd, reservation.getId()) > 0) {
+            throw BusinessException.conflict("SPOT_TAKEN", "La place n'est pas libre jusqu'à cette heure");
+        }
+        SpotLabel spot = lookups.spotLabels(List.of(reservation.getSpotId())).get(reservation.getSpotId());
+        Quote quote = pricingService.quote(spot.parkingId(), spot.category(), reservation.getStartTime(), newEnd, userId);
+        reservation.extendTo(newEnd, quote.pricingRuleId(), quote.total());
+        reservations.addHistory(new ReservationHistory(reservation.getId(), reservation.getStatus(), userId,
+                "Prolongée jusqu'au " + local(newEnd)));
+        return reservation;
+    }
+
+    /** Appelé chaque minute : une réservation confirmée sans entrée 15 min après son début expire. */
+    @Transactional
+    public int expireOverdue() {
+        List<Reservation> overdue = reservations.findToExpire(now().minus(EXPIRE_AFTER));
+        for (Reservation reservation : overdue) {
+            reservation.changeStatus(ReservationStatus.EXPIREE);
+            reservations.addHistory(new ReservationHistory(reservation.getId(), ReservationStatus.EXPIREE, null,
+                    "Aucune entrée 15 min après le début"));
+        }
+        return overdue.size();
+    }
+
+    // ---------- règles communes ----------
+
+    void validate(ReservationRequest request) {
+        if (request == null || request.start() == null || request.end() == null) {
+            throw invalid("Créneau obligatoire");
+        }
+        LocalDateTime now = now();
+        if (request.start().isBefore(now.minusMinutes(1))) {
+            throw invalid("Le début du créneau est déjà passé");
+        }
+        Duration length = Duration.between(request.start(), request.end());
+        if (length.compareTo(MIN_DURATION) < 0) {
+            throw invalid("Un créneau dure au moins 15 min");
+        }
+        if (length.compareTo(MAX_DURATION) > 0) {
+            throw invalid("Un créneau dure 24 h au plus");
+        }
+        if (request.start().isAfter(now.plus(MAX_ADVANCE))) {
+            throw invalid("On réserve 30 jours à l'avance au plus");
+        }
+    }
+
+    private boolean canSee(Reservation reservation) {
+        return switch (userContext.currentRole()) {
+            case DRIVER -> reservation.getUserId() == userContext.currentUserId();
+            case ADMIN -> true;
+            case MANAGER -> Optional.ofNullable(lookups.spotLabels(List.of(reservation.getSpotId())).get(reservation.getSpotId()))
+                    .map(s -> userContext.assignedParkingIds().contains(s.parkingId())).orElse(false);
+            default -> false;
+        };
+    }
+
+    private long requireDriver() {
+        if (userContext.currentRole() != RoleName.DRIVER) {
+            throw new BusinessException(403, "FORBIDDEN", "Réservé aux conducteurs");
+        }
+        return userContext.currentUserId();
+    }
+
+    private static <T> T require(Instance<T> dependency, String what) {
+        if (!dependency.isResolvable()) {
+            throw new BusinessException(503, "NOT_YET_AVAILABLE", what + " n'est pas encore livré : réservation automatique bientôt disponible");
+        }
+        return dependency.get();
+    }
+
+    private static int radius(Integer radiusMeters) {
+        int radius = radiusMeters == null ? DEFAULT_RADIUS : radiusMeters;
+        if (radius < 100 || radius > MAX_RADIUS) {
+            throw invalid("Rayon entre 100 m et 20 km");
+        }
+        return radius;
+    }
+
+    private static BusinessException invalid(String message) {
+        return new BusinessException(400, "VALIDATION", message);
+    }
+
+    static LocalDateTime now() {
+        return LocalDateTime.now(ZoneOffset.UTC);
+    }
+
+    /** Heure du Maroc, pour les messages. */
+    public static String local(LocalDateTime utc) {
+        return utc.atOffset(ZoneOffset.UTC).atZoneSameInstant(LOCAL_ZONE).format(DISPLAY);
+    }
+
+    public static BigDecimal price(BigDecimal amount) {
+        return amount.setScale(2, java.math.RoundingMode.HALF_UP);
+    }
+}

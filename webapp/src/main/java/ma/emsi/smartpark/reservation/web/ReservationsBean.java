@@ -1,0 +1,112 @@
+package ma.emsi.smartpark.reservation.web;
+
+import jakarta.annotation.PostConstruct;
+import jakarta.faces.application.FacesMessage;
+import jakarta.faces.context.FacesContext;
+import jakarta.faces.view.ViewScoped;
+import jakarta.inject.Inject;
+import jakarta.inject.Named;
+import java.io.Serializable;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import ma.emsi.smartpark.common.enums.ReservationStatus;
+import ma.emsi.smartpark.common.error.BusinessException;
+import ma.emsi.smartpark.reservation.model.Reservation;
+import ma.emsi.smartpark.reservation.model.ReservationHistory;
+import ma.emsi.smartpark.reservation.repository.ReservationLookups.SpotLabel;
+import ma.emsi.smartpark.reservation.service.ReservationService;
+
+/** Page driver/reservations.xhtml : historique et annulation. */
+@Named
+@ViewScoped
+public class ReservationsBean implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    /** Une ligne du tableau (classe et non record : Jakarta EL 5 ne lit pas les records). */
+    public static class Row implements Serializable {
+        private static final long serialVersionUID = 1L;
+        private final long id;
+        private final String start;
+        private final String end;
+        private final String place;
+        private final String plate;
+        private final ReservationStatus status;
+        private final BigDecimal price;
+        private final boolean cancellable;
+        private final List<String> history;
+
+        Row(Reservation r, SpotLabel spot, String plate, List<String> history, boolean cancellable) {
+            this.id = r.getId();
+            this.start = ReservationService.local(r.getStartTime());
+            this.end = ReservationService.local(r.getEndTime());
+            this.place = spot == null ? "Place n° " + r.getSpotId() : spot.parkingName() + " · place " + spot.number();
+            this.plate = plate;
+            this.status = r.getStatus();
+            this.price = ReservationService.price(r.getGuaranteedPrice());
+            this.cancellable = cancellable;
+            this.history = history;
+        }
+
+        public long getId() { return id; }
+        public String getStart() { return start; }
+        public String getEnd() { return end; }
+        public String getPlace() { return place; }
+        public String getPlate() { return plate; }
+        public ReservationStatus getStatus() { return status; }
+        public BigDecimal getPrice() { return price; }
+        public boolean isCancellable() { return cancellable; }
+        public List<String> getHistory() { return history; }
+    }
+
+    @Inject
+    private ReservationService service;
+
+    private List<Row> rows;
+
+    @PostConstruct
+    void load() {
+        List<Reservation> list = service.list();
+        Map<Long, SpotLabel> spots = service.spotLabels(list);
+        Map<Long, String> plates = service.plates(list);
+        Map<Long, List<String>> history = service.history(list.stream().map(Reservation::getId).toList()).stream()
+                .collect(Collectors.groupingBy(ReservationHistory::getReservationId,
+                        Collectors.mapping(ReservationsBean::describe, Collectors.toList())));
+        rows = list.stream().map(r -> new Row(r, spots.get(r.getSpotId()), plates.get(r.getVehicleId()),
+                history.getOrDefault(r.getId(), List.of()), service.cancellable(r))).toList();
+    }
+
+    private static String describe(ReservationHistory h) {
+        return ReservationService.local(h.getChangedAt()) + " : " + label(h.getStatus())
+                + (h.getReason() == null ? "" : " (" + h.getReason() + ")")
+                + (h.getAuthorId() == null ? " · système" : "");
+    }
+
+    static String label(ReservationStatus status) {
+        return switch (status) {
+            case CONFIRMEE -> "confirmée";
+            case EN_COURS -> "en cours";
+            case TERMINEE -> "terminée";
+            case ANNULEE -> "annulée";
+            case EXPIREE -> "expirée";
+        };
+    }
+
+    public String cancel(long reservationId) {
+        FacesContext faces = FacesContext.getCurrentInstance();
+        try {
+            service.cancel(reservationId, null);
+            faces.addMessage(null, new FacesMessage("Réservation annulée."));
+        } catch (BusinessException e) {
+            faces.addMessage(null, new FacesMessage(FacesMessage.SEVERITY_ERROR, e.getMessage(), null));
+        }
+        faces.getExternalContext().getFlash().setKeepMessages(true);
+        return "/driver/reservations?faces-redirect=true";
+    }
+
+    public List<Row> getRows() {
+        return rows;
+    }
+}

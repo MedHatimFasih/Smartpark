@@ -1,13 +1,39 @@
 <ui:composition xmlns="http://www.w3.org/1999/xhtml"
                 xmlns:h="jakarta.faces.html" xmlns:ui="jakarta.faces.facelets" xmlns:f="jakarta.faces.core" xmlns:p="http://primefaces.org/ui"
+                xmlns:pt="jakarta.faces.passthrough"
                 template="/WEB-INF/templates/layout.xhtml">
     <ui:param name="pageTitle" value="Mes réservations"/>
     <ui:define name="head">
         <h:outputStylesheet library="css" name="m05.css"/>
+        <h:outputScript library="js" name="m05.js" target="head"/>
     </ui:define>
     <ui:define name="content">
         <h1>Mes réservations</h1>
-        <p class="todo"><strong>À développer</strong> · M5 · Ahmed · Sprint 4</p>
-        <p>Historique, annulation et QR Code.</p>
+        <p class="hint">Heures du Maroc. Annulation gratuite jusqu'à 15 min avant le début.</p>
+        <h:outputText value="Aucune réservation pour l'instant." styleClass="empty" rendered="#{empty reservationsBean.rows}"/>
+        <h:link outcome="/driver/reserve" value="Réserver une place" styleClass="button-link" rendered="#{empty reservationsBean.rows}"/>
+        <h:form id="list">
+            <ul class="reservations">
+                <ui:repeat value="#{reservationsBean.rows}" var="r">
+                    <li class="reservation status-#{r.status}">
+                        <div class="resa-head">
+                            <strong>#{r.place}</strong>
+                            <span class="badge">#{m05['status.' += r.status]}</span>
+                        </div>
+                        <div>Du #{r.start} au #{r.end}</div>
+                        <div class="resa-meta">Véhicule #{r.plate} · Prix garanti #{r.price} DH</div>
+                        <details>
+                            <summary>Historique</summary>
+                            <ul class="history">
+                                <ui:repeat value="#{r.history}" var="h"><li>#{h}</li></ui:repeat>
+                            </ul>
+                        </details>
+                        <h:commandButton id="cancel" value="Annuler" styleClass="secondary" rendered="#{r.cancellable}"
+                                         action="#{reservationsBean.cancel(r.id)}"
+                                         onclick="return confirm('Annuler cette réservation ?')"/>
+                    </li>
+                </ui:repeat>
+            </ul>
+        </h:form>
     </ui:define>
 </ui:composition>
