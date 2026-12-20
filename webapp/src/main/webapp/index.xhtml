@@ -1,0 +1,12 @@
+<ui:composition xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:h="jakarta.faces.html" xmlns:ui="jakarta.faces.facelets" xmlns:f="jakarta.faces.core" xmlns:p="http://primefaces.org/ui"
+                template="/WEB-INF/templates/layout.xhtml">
+    <ui:param name="pageTitle" value="Accueil"/>
+    <ui:define name="content">
+        <h1>Bienvenue sur SmartPark</h1>
+        <p>Plateforme web de gestion et de supervision des parkings connectés.</p>
+        <p class="ok"><h:outputText value="Base de données : connectée" rendered="#{health.databaseUp}"/></p>
+        <p class="ko"><h:outputText value="Base de données : non connectée. Vérifiez config/local.properties."
+                                    rendered="#{not health.databaseUp}"/></p>
+    </ui:define>
+</ui:composition>

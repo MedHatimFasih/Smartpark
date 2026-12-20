@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="fr"
+      xmlns:h="jakarta.faces.html" xmlns:ui="jakarta.faces.facelets" xmlns:f="jakarta.faces.core" xmlns:p="http://primefaces.org/ui">
+<h:head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title><h:outputText value="#{pageTitle} - SmartPark"/></title>
+    <h:outputStylesheet library="vendor" name="primeflex/primeflex.min.css"/>
+    <h:outputStylesheet library="css" name="app.css"/>
+    <ui:insert name="head"/>
+</h:head>
+<h:body>
+    <header class="topbar">
+        <h:link outcome="/index" value="SmartPark" styleClass="brand"/>
+        <h:form styleClass="session">
+            <h:outputText value="#{sessionBean.email}" rendered="#{sessionBean.loggedIn}"/>
+            <h:commandButton value="Se déconnecter" action="#{sessionBean.logout}" rendered="#{sessionBean.loggedIn}"/>
+            <h:link outcome="/profile" value="Se connecter" rendered="#{not sessionBean.loggedIn}"/>
+        </h:form>
+    </header>
+    <div class="page">
+        <nav class="menu">
+            <!-- Un fichier de menu par module : chacun modifie seulement le sien -->
+            <ui:include src="/WEB-INF/menu/m01.xhtml"/>
+            <ui:include src="/WEB-INF/menu/m02.xhtml"/>
+            <ui:include src="/WEB-INF/menu/m03.xhtml"/>
+            <ui:include src="/WEB-INF/menu/m04.xhtml"/>
+            <ui:include src="/WEB-INF/menu/m05.xhtml"/>
+            <ui:include src="/WEB-INF/menu/m06.xhtml"/>
+            <ui:include src="/WEB-INF/menu/m07.xhtml"/>
+            <ui:include src="/WEB-INF/menu/m08.xhtml"/>
+            <ui:include src="/WEB-INF/menu/m09.xhtml"/>
+            <ui:include src="/WEB-INF/menu/m10.xhtml"/>
+        </nav>
+        <main class="content">
+            <h:messages globalOnly="true" styleClass="messages"/>
+            <ui:insert name="content"/>
+        </main>
+    </div>
+</h:body>
+</html>

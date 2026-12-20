@@ -1,0 +1,14 @@
+package ma.emsi.smartpark.contract;
+
+import java.math.BigDecimal;
+import ma.emsi.smartpark.contract.dto.PaymentResult;
+
+/**
+ * Paiement simulé.
+ * Fourni par M8 (Idriss), utilisé par M5, M7.
+ */
+public interface PaymentService {
+
+    /** Lance un paiement. Une carte de test finissant par 0000 est refusée. */
+    PaymentResult charge(long reservationId, BigDecimal amount, String testCardNumber);
+}

@@ -1,0 +1,6 @@
+<ui:fragment xmlns="http://www.w3.org/1999/xhtml"
+             xmlns:h="jakarta.faces.html" xmlns:ui="jakarta.faces.facelets">
+    <!-- Menu de M8 - Paiement et factures. Modifié par : Idriss -->
+    <h:link outcome="/driver/payments" value="Paiements" styleClass="menu-link"
+            rendered="#{sessionBean.hasRole('DRIVER')}"/>
+</ui:fragment>

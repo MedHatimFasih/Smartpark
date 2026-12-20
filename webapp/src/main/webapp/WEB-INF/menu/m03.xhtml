@@ -1,0 +1,8 @@
+<ui:fragment xmlns="http://www.w3.org/1999/xhtml"
+             xmlns:h="jakarta.faces.html" xmlns:ui="jakarta.faces.facelets">
+    <!-- Menu de M3 - Gestion des places. Modifié par : Idriss -->
+    <h:link outcome="/manager/spots" value="Plan des places" styleClass="menu-link"
+            rendered="#{sessionBean.hasRole('ADMIN') or sessionBean.hasRole('MANAGER')}"/>
+    <h:link outcome="/manager/incidents" value="Incidents" styleClass="menu-link"
+            rendered="#{sessionBean.hasRole('ADMIN') or sessionBean.hasRole('MANAGER')}"/>
+</ui:fragment>

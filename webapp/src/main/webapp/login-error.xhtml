@@ -1,0 +1,16 @@
+<ui:composition xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:h="jakarta.faces.html" xmlns:ui="jakarta.faces.facelets" xmlns:f="jakarta.faces.core" xmlns:p="http://primefaces.org/ui"
+                template="/WEB-INF/templates/layout.xhtml">
+    <ui:param name="pageTitle" value="Connexion"/>
+    <ui:define name="content">
+        <h1>Connexion</h1>
+        <p class="ko">E-mail ou mot de passe incorrect.</p>
+        <form method="post" action="#{request.contextPath}/j_security_check" class="login">
+            <label for="j_username">E-mail</label>
+            <input type="email" id="j_username" name="j_username" required="required" autocomplete="username"/>
+            <label for="j_password">Mot de passe</label>
+            <input type="password" id="j_password" name="j_password" required="required" autocomplete="current-password"/>
+            <button type="submit">Se connecter</button>
+        </form>
+    </ui:define>
+</ui:composition>

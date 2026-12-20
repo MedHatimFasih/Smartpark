@@ -1,0 +1,10 @@
+<ui:fragment xmlns="http://www.w3.org/1999/xhtml"
+             xmlns:h="jakarta.faces.html" xmlns:ui="jakarta.faces.facelets">
+    <!-- Menu de M1 - Authentification et utilisateurs. Modifié par : Ahmed -->
+    <h:link outcome="/profile" value="Mon profil" styleClass="menu-link"
+            rendered="#{sessionBean.hasRole('ADMIN') or sessionBean.hasRole('MANAGER') or sessionBean.hasRole('DRIVER') or sessionBean.hasRole('AGENT')}"/>
+    <h:link outcome="/admin/users" value="Comptes" styleClass="menu-link"
+            rendered="#{sessionBean.hasRole('ADMIN')}"/>
+    <h:link outcome="/admin/audit" value="Journal d'audit" styleClass="menu-link"
+            rendered="#{sessionBean.hasRole('ADMIN')}"/>
+</ui:fragment>

@@ -1,0 +1,49 @@
+package ma.emsi.smartpark.common.error;
+
+import jakarta.ws.rs.WebApplicationException;
+import jakarta.ws.rs.core.Context;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.UriInfo;
+import jakarta.ws.rs.ext.ExceptionMapper;
+import jakarta.ws.rs.ext.Provider;
+import java.time.Instant;
+import java.util.UUID;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+/** Transforme toutes les erreurs de l'API en JSON, sans montrer de détail technique. */
+@Provider
+public class ApiExceptionMapper implements ExceptionMapper<Throwable> {
+
+    private static final Logger LOG = Logger.getLogger(ApiExceptionMapper.class.getName());
+
+    @Context
+    private UriInfo uriInfo;
+
+    @Override
+    public Response toResponse(Throwable error) {
+        String traceId = UUID.randomUUID().toString();
+        int status = 500;
+        String code = "INTERNAL_ERROR";
+        String message = "Erreur interne du serveur";
+
+        Throwable cause = error;
+        while (cause != null && !(cause instanceof BusinessException) && !(cause instanceof WebApplicationException)) {
+            cause = cause.getCause();
+        }
+        if (cause instanceof BusinessException business) {
+            status = business.getHttpStatus();
+            code = business.getCode();
+            message = business.getMessage();
+        } else if (cause instanceof WebApplicationException web) {
+            status = web.getResponse().getStatus();
+            code = "HTTP_" + status;
+            message = web.getMessage();
+        } else {
+            LOG.log(Level.SEVERE, "Erreur " + traceId, error);
+        }
+        ErrorResponse body = new ErrorResponse(Instant.now().toString(), status, code, message, uriInfo.getPath(), traceId);
+        return Response.status(status).type(MediaType.APPLICATION_JSON).entity(body).build();
+    }
+}

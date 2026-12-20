@@ -1,0 +1,7 @@
+# Copier ce fichier sous le nom local.properties, puis mettre ses propres valeurs.
+# local.properties n'est jamais envoyé sur GitHub.
+db.host=localhost
+db.port=3306
+db.name=smartpark
+db.user=root
+db.password=VOTRE_MOT_DE_PASSE

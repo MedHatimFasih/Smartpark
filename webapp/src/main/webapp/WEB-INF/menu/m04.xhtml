@@ -1,0 +1,6 @@
+<ui:fragment xmlns="http://www.w3.org/1999/xhtml"
+             xmlns:h="jakarta.faces.html" xmlns:ui="jakarta.faces.facelets">
+    <!-- Menu de M4 - Simulation IoT. Modifié par : Idriss -->
+    <h:link outcome="/manager/sensors" value="Capteurs" styleClass="menu-link"
+            rendered="#{sessionBean.hasRole('ADMIN') or sessionBean.hasRole('MANAGER')}"/>
+</ui:fragment>

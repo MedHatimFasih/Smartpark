@@ -1,0 +1,6 @@
+<ui:fragment xmlns="http://www.w3.org/1999/xhtml"
+             xmlns:h="jakarta.faces.html" xmlns:ui="jakarta.faces.facelets">
+    <!-- Menu de M9 - Notifications. Modifié par : Ahmed (conducteur) et Idriss (gestionnaire) -->
+    <h:link outcome="/driver/notifications" value="Notifications" styleClass="menu-link"
+            rendered="#{sessionBean.hasRole('DRIVER')}"/>
+</ui:fragment>

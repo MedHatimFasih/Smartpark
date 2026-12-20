@@ -1,0 +1,10 @@
+<ui:fragment xmlns="http://www.w3.org/1999/xhtml"
+             xmlns:h="jakarta.faces.html" xmlns:ui="jakarta.faces.facelets">
+    <!-- Menu de M5 - Réservation intelligente. Modifié par : Ahmed -->
+    <h:link outcome="/driver/search" value="Rechercher" styleClass="menu-link"
+            rendered="#{sessionBean.hasRole('DRIVER')}"/>
+    <h:link outcome="/driver/reserve" value="Réserver" styleClass="menu-link"
+            rendered="#{sessionBean.hasRole('DRIVER')}"/>
+    <h:link outcome="/driver/reservations" value="Mes réservations" styleClass="menu-link"
+            rendered="#{sessionBean.hasRole('DRIVER')}"/>
+</ui:fragment>

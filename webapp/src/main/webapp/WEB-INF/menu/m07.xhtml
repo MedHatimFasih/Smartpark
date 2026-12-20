@@ -1,0 +1,8 @@
+<ui:fragment xmlns="http://www.w3.org/1999/xhtml"
+             xmlns:h="jakarta.faces.html" xmlns:ui="jakarta.faces.facelets">
+    <!-- Menu de M7 - Entrées, sorties et QR Code. Modifié par : Ahmed -->
+    <h:link outcome="/agent/scan" value="Scanner un QR" styleClass="menu-link"
+            rendered="#{sessionBean.hasRole('AGENT')}"/>
+    <h:link outcome="/agent/incidents" value="Déclarer un incident" styleClass="menu-link"
+            rendered="#{sessionBean.hasRole('AGENT')}"/>
+</ui:fragment>

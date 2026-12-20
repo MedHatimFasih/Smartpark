@@ -1,0 +1,17 @@
+# Compilation
+target/
+build/
+# IntelliJ (les configurations partagées sont dans .run/)
+.idea/
+*.iml
+out/
+# Secrets
+config/local.properties
+.env
+*.jks
+*.p12
+*.keystore
+# Système
+.DS_Store
+Thumbs.db
+*.log
