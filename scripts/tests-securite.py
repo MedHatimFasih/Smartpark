@@ -178,6 +178,12 @@ def forms():
     cookie = next(c for c in jar if c.name == "JSESSIONID")
     check("cookie de session invisible pour JavaScript (HttpOnly)", cookie.has_nonstandard_attr("HttpOnly") or cookie.has_nonstandard_attr("httponly"))
     check("cookie de session envoyé seulement en HTTPS (Secure)", cookie.secure)
+    check("cookie de session jamais envoyé depuis un autre site (SameSite=Strict)", str(cookie.get_nonstandard_attr("SameSite")).lower() == "strict")
+    expired = urllib.parse.urlencode({"profile": "profile", "jakarta.faces.ViewState": "1:2"}).encode()
+    for name, method, path, data, title in (("404", "GET", "/inconnue.xhtml", None, "Page introuvable"), ("403", "GET", "/admin/users.xhtml", None, "Accès refusé"),
+                                            ("formulaire expiré", "POST", "/profile.xhtml", expired, "Page expirée")):
+        _, text, _ = send(opener, method, path, data)
+        check(f"page d'erreur {name} sans détail technique", title in text and "Payara" not in text and "java" not in text.lower(), text[:200])
     form = {"profile": "profile", "profile:fullName": "Nom Change", "profile:save": "x"}
     page = send(opener, "GET", "/profile.xhtml")[1]
     real = html.unescape(re.search(r'name="jakarta.faces.ViewState"[^>]*value="([^"]*)"', page[page.index('id="profile"'):])[1])

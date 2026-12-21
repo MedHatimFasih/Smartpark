@@ -19,4 +19,10 @@
         <role-name>AGENT</role-name>
         <group-name>AGENT</group-name>
     </security-role-mapping>
+    <!-- Payara ignore SameSite dans web.xml -->
+    <session-config>
+        <cookie-properties>
+            <property name="cookieSameSite" value="Strict"/>
+        </cookie-properties>
+    </session-config>
 </glassfish-web-app>

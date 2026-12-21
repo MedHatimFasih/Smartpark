@@ -9,7 +9,7 @@
 
     <context-param>
         <param-name>jakarta.faces.PROJECT_STAGE</param-name>
-        <param-value>Development</param-value>
+        <param-value>Production</param-value>
     </context-param>
     <context-param>
         <param-name>jakarta.faces.AUTOMATIC_EXTENSIONLESS_MAPPING</param-name>
@@ -43,6 +43,23 @@
             <secure>true</secure>
         </cookie-config>
     </session-config>
+
+    <error-page>
+        <exception-type>jakarta.faces.application.ViewExpiredException</exception-type>
+        <location>/erreur</location>
+    </error-page>
+    <error-page>
+        <error-code>403</error-code>
+        <location>/erreur</location>
+    </error-page>
+    <error-page>
+        <error-code>404</error-code>
+        <location>/erreur</location>
+    </error-page>
+    <error-page>
+        <error-code>500</error-code>
+        <location>/erreur</location>
+    </error-page>
 
     <welcome-file-list>
         <welcome-file>index.xhtml</welcome-file>

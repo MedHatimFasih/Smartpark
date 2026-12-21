@@ -38,5 +38,19 @@
             <ui:insert name="content"/>
         </main>
     </div>
+    <!-- Sans cela, un bouton Ajax ne ferait rien, sans message, quand la session a expiré -->
+    <script>
+        (function () {
+            var asked = false;
+            function failed() {
+                if (!asked) {
+                    asked = true;
+                    if (confirm('Une erreur est survenue ou votre session a expiré. Recharger la page ?')) { location.reload(); }
+                }
+            }
+            if (window.faces) { faces.ajax.addOnError(failed); }
+            if (window.jQuery) { jQuery(document).on('pfAjaxError', failed); }
+        })();
+    </script>
 </h:body>
 </html>

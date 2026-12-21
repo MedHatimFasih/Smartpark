@@ -3,6 +3,7 @@ package ma.emsi.smartpark.access.repository;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -52,12 +53,13 @@ public class AccessRepository {
     }
 
     /**
-     * Vrai si le prix de la réservation est déjà réglé.
+     * Montant payé pour le prix de la réservation, vide si rien n'est réglé. Une prolongation peut l'avoir dépassé.
      * shortcut: lit la clé unique settled_key de M8 ; passer par le contrat PaymentService s'il expose un jour cette question.
      */
-    public boolean isPricePaid(long reservationId) {
-        return !em.createNativeQuery("SELECT id FROM payment WHERE settled_key = ?1 FOR UPDATE")
-                .setParameter(1, reservationId + "-RESERVATION").getResultList().isEmpty();
+    public Optional<BigDecimal> paidPrice(long reservationId) {
+        List<?> rows = em.createNativeQuery("SELECT amount FROM payment WHERE settled_key = ?1 FOR UPDATE")
+                .setParameter(1, reservationId + "-RESERVATION").getResultList();
+        return rows.stream().map(r -> (BigDecimal) r).findFirst();
     }
 
     public void audit(long agentId, String action, boolean success, String details) {

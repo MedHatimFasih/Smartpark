@@ -5,6 +5,7 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import ma.emsi.smartpark.common.api.UserRef;
 import ma.emsi.smartpark.common.enums.PaymentStatus;
@@ -90,7 +91,7 @@ public class DriverBillingService {
         return result;
     }
 
-    /** Paie le prix garanti d'une réservation du conducteur connecté, ou sa pénalité de retard si le prix est réglé. */
+    /** Paie le prix garanti d'une réservation du conducteur connecté, ou son solde de sortie si le prix est réglé. */
     public PaymentResult pay(PayRequest request) {
         validator.validate(request);
         guard.requireRole(RoleName.DRIVER);
@@ -103,24 +104,37 @@ public class DriverBillingService {
         if (!PAYABLE_STATUSES.contains(reservation.status())) {
             throw BusinessException.conflict("RESERVATION_NOT_PAYABLE", "Cette réservation ne peut plus être payée");
         }
-        BigDecimal penalty = lookup.exitPenalty(reservation.id());
-        if (penalty.signum() > 0 && isPaid(reservation.id(), PaymentPurpose.RESERVATION)) {
-            return processor.chargeReservation(reservation, PaymentPurpose.EXIT, penalty, request.cardNumber());
+        BigDecimal exitDue = exitDue(reservation);
+        if (exitDue.signum() > 0) {
+            return processor.chargeReservation(reservation, PaymentPurpose.EXIT, exitDue, request.cardNumber());
         }
         return processor.chargeReservation(reservation, PaymentPurpose.RESERVATION, reservation.price(), request.cardNumber());
     }
 
-    /** Prix garanti, puis pénalité de retard laissée à payer à la sortie (M7) ; null si tout est réglé. */
+    /**
+     * Solde laissé à payer à la sortie (M7) : pénalité de retard, et différence de prix si la réservation a été prolongée
+     * après son paiement. 0 avant la sortie (l'agent l'encaisse) ou si le prix lui-même n'est pas encore réglé.
+     */
+    private BigDecimal exitDue(ReservationInfo r) {
+        Optional<BigDecimal> paid = payments.findCharges(r.id(), PaymentPurpose.RESERVATION).stream()
+                .filter(Payment::isRefundableCharge).map(Payment::getAmount).findFirst();
+        if (!"TERMINEE".equals(r.status()) || paid.isEmpty()) {
+            return BigDecimal.ZERO;
+        }
+        return r.price().subtract(paid.get()).max(BigDecimal.ZERO).add(lookup.exitPenalty(r.id()));
+    }
+
+    /** Prix garanti, puis solde de sortie ; null si tout est réglé. */
     private PayableReservation nextDue(ReservationInfo r) {
         String label = r.parkingName() + " – place " + r.spotNumber();
         if (!isPaid(r.id(), PaymentPurpose.RESERVATION)) {
             return new PayableReservation(r.id(), label, r.start(), r.end(), r.price(), failures(r.id(), PaymentPurpose.RESERVATION));
         }
-        BigDecimal penalty = lookup.exitPenalty(r.id());
-        if (penalty.signum() == 0 || isPaid(r.id(), PaymentPurpose.EXIT)) {
+        BigDecimal due = exitDue(r);
+        if (due.signum() == 0 || isPaid(r.id(), PaymentPurpose.EXIT)) {
             return null;
         }
-        return new PayableReservation(r.id(), label + " – pénalité de retard", r.start(), r.end(), penalty,
+        return new PayableReservation(r.id(), label + " – solde de sortie", r.start(), r.end(), due,
                 failures(r.id(), PaymentPurpose.EXIT));
     }
 

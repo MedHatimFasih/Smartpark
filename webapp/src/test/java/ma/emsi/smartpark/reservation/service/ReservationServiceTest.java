@@ -277,6 +277,17 @@ class ReservationServiceTest {
         service.extend(6, end.plusMinutes(30));
         assertEquals(end.plusMinutes(30), r.getEndTime());
         assertEquals(new BigDecimal("16.00"), r.getGuaranteedPrice());
+
+        when(repository.countVehicleOverlapping(eq(1L), any(), eq(end.plusHours(2)), eq(6L))).thenReturn(1L);
+        assertEquals("VEHICLE_BUSY", assertThrows(BusinessException.class, () -> service.extend(6, end.plusHours(2))).getCode());
+    }
+
+    @Test
+    void cannotExtendAfterTheEnd() {
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+        Reservation late = withId(new Reservation(3, 1, 10, 5, now.minusHours(2), now.minusMinutes(1), BigDecimal.TEN), 6);
+        when(repository.findByIdForUpdate(6)).thenReturn(Optional.of(late));
+        assertEquals("NOT_EXTENDABLE", assertThrows(BusinessException.class, () -> service.extend(6, now.plusHours(1))).getCode());
     }
 
     @Test

@@ -302,8 +302,10 @@ public class ReservationService {
                 && now().isBefore(reservation.getStartTime().minus(FREE_CANCEL_BEFORE));
     }
 
+    /** Plus après la fin du créneau : la pénalité de retard s'applique. */
     public boolean extendable(Reservation reservation) {
-        return reservation.getStatus() == ReservationStatus.CONFIRMEE || reservation.getStatus() == ReservationStatus.EN_COURS;
+        return (reservation.getStatus() == ReservationStatus.CONFIRMEE || reservation.getStatus() == ReservationStatus.EN_COURS)
+                && now().isBefore(reservation.getEndTime());
     }
 
     // ---------- annulation, prolongation, expiration ----------
@@ -337,21 +339,30 @@ public class ReservationService {
         }
     }
 
-    /** [S] Prolonger sa réservation si la place reste libre ; le nouveau prix vient du devis (M6). */
+    /**
+     * [S] Prolonger sa réservation avant sa fin, si la place et le véhicule restent libres ; le nouveau prix vient du devis (M6).
+     * Prix déjà payé : la différence se règle à la sortie (M7).
+     */
     @Transactional
     public Reservation extend(long reservationId, LocalDateTime newEnd) {
         long userId = requireDriver();
+        // Véhicule verrouillé en premier, comme dans reserve() : sinon les deux peuvent se bloquer mutuellement
+        reservations.findById(reservationId).filter(r -> r.getUserId() == userId)
+                .ifPresent(r -> lookups.lockVehicle(r.getVehicleId(), userId));
         Reservation reservation = reservations.findByIdForUpdate(reservationId)
                 .filter(r -> r.getUserId() == userId)
                 .orElseThrow(() -> BusinessException.notFound("Réservation introuvable"));
         if (!extendable(reservation)) {
-            throw BusinessException.conflict("NOT_EXTENDABLE", "Seule une réservation confirmée ou en cours peut être prolongée");
+            throw BusinessException.conflict("NOT_EXTENDABLE", "Seule une réservation confirmée ou en cours, avant sa fin, peut être prolongée");
         }
-        if (newEnd == null || !newEnd.isAfter(reservation.getEndTime()) || !newEnd.isAfter(now())) {
+        if (newEnd == null || !newEnd.isAfter(reservation.getEndTime())) {
             throw invalid("La nouvelle fin doit être après la fin actuelle");
         }
         if (Duration.between(reservation.getStartTime(), newEnd).compareTo(MAX_DURATION) > 0) {
             throw invalid("Une réservation dure 24 h au plus");
+        }
+        if (reservations.countVehicleOverlapping(reservation.getVehicleId(), reservation.getStartTime(), newEnd, reservation.getId()) > 0) {
+            throw BusinessException.conflict("VEHICLE_BUSY", "Ce véhicule a déjà une autre réservation avant cette heure");
         }
         PricingService pricingService = require(pricing, "Le calcul du prix (module M6)");
         if (!lookups.lockUsableSpot(reservation.getSpotId())

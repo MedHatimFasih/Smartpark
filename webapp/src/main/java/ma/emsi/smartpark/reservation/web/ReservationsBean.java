@@ -155,7 +155,8 @@ public class ReservationsBean implements Serializable {
         try {
             Reservation r = service.extend(row.id, row.endUtc.plusMinutes(row.extraMinutes));
             faces.addMessage(null, new FacesMessage("Réservation prolongée jusqu'au " + ReservationService.local(r.getEndTime())
-                    + ". Nouveau prix : " + ReservationService.price(r.getGuaranteedPrice()) + " DH."));
+                    + ". Nouveau prix : " + ReservationService.price(r.getGuaranteedPrice()) + " DH."
+                    + (service.paid(r.getId()) ? " Vous avez déjà payé : la différence se règle à la sortie." : "")));
         } catch (BusinessException e) {
             faces.addMessage(null, new FacesMessage(FacesMessage.SEVERITY_ERROR, e.getMessage(), null));
         }

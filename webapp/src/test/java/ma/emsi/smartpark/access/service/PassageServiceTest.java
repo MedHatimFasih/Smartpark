@@ -175,7 +175,7 @@ class PassageServiceTest {
     @Test
     void sortiePayeeALHeure() {
         parked(now.plusMinutes(10));
-        when(access.isPricePaid(10)).thenReturn(true);
+        when(access.paidPrice(10)).thenReturn(Optional.of(PRICE));
         PassageResult result = scan(Direction.EXIT, null, false);
         assertEquals(Outcome.EXIT, result.outcome());
         assertEquals(PRICE, result.finalAmount());
@@ -187,9 +187,18 @@ class PassageServiceTest {
     }
 
     @Test
+    void sortieApresProlongationDemandeLaDifference() {
+        parked(now.plusMinutes(10));
+        when(access.paidPrice(10)).thenReturn(Optional.of(PRICE.subtract(new BigDecimal("4.50"))));
+        PassageResult result = scan(Direction.EXIT, null, false);
+        assertEquals(Outcome.PAYMENT_REQUIRED, result.outcome());
+        assertEquals(0, new BigDecimal("4.50").compareTo(result.due()));
+    }
+
+    @Test
     void sortieEnRetardSansCarteResteFermee() {
         parked(now.minusMinutes(20));
-        when(access.isPricePaid(10)).thenReturn(true);
+        when(access.paidPrice(10)).thenReturn(Optional.of(PRICE));
         when(pricing.latePenalty(eq(3L), eq(SpotCategory.STANDARD), anyLong())).thenReturn(PENALTY);
         PassageResult result = scan(Direction.EXIT, null, false);
         assertEquals(Outcome.PAYMENT_REQUIRED, result.outcome());

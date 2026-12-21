@@ -9,6 +9,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Optional;
 import ma.emsi.smartpark.access.model.Direction;
 import ma.emsi.smartpark.access.model.ParkingSession;
 import ma.emsi.smartpark.access.repository.AccessRepository;
@@ -124,12 +125,15 @@ public class PassageService {
                 .orElseThrow(() -> BusinessException.conflict("NO_SESSION", "Aucune entrée enregistrée pour cette réservation"));
         long late = Math.max(0, minutesUp(r.end(), now));
         BigDecimal penalty = pricing.latePenalty(r.pricingRuleId(), r.category(), late);
-        BigDecimal priceDue = access.isPricePaid(r.id()) ? BigDecimal.ZERO : r.guaranteedPrice();
-        BigDecimal due = priceDue.add(penalty);
+        Optional<BigDecimal> paidPrice = access.paidPrice(r.id());
+        // Prix déjà payé puis réservation prolongée : la différence s'ajoute au solde de sortie
+        BigDecimal exitDue = paidPrice.map(p -> r.guaranteedPrice().subtract(p).max(BigDecimal.ZERO)).orElse(BigDecimal.ZERO).add(penalty);
+        BigDecimal priceDue = paidPrice.isPresent() ? BigDecimal.ZERO : r.guaranteedPrice();
+        BigDecimal due = priceDue.add(exitDue);
         String message = null;
         if (request.cardNumber() != null) {
-            // D'abord le prix, puis la pénalité : M8 fait une facture pour chacun
-            for (BigDecimal amount : List.of(priceDue, penalty)) {
+            // D'abord le prix, puis le solde (différence et pénalité) : M8 fait une facture pour chacun
+            for (BigDecimal amount : List.of(priceDue, exitDue)) {
                 if (amount.signum() == 0) {
                     continue;
                 }
