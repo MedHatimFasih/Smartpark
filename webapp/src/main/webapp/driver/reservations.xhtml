@@ -12,6 +12,20 @@
         <p class="hint">Heures du Maroc. Annulation gratuite jusqu'à 15 min avant le début.</p>
         <h:outputText value="Aucune réservation pour l'instant." styleClass="empty" rendered="#{empty reservationsBean.rows}"/>
         <h:link outcome="/driver/reserve" value="Réserver une place" styleClass="button-link" rendered="#{empty reservationsBean.rows}"/>
+        <ui:repeat id="penalties" value="#{reservationsBean.penalties}" var="pen">
+            <h:form id="pay" styleClass="card once">
+                <strong>Pénalité d'absence : #{pen.amount} DH</strong>
+                <p class="hint">#{pen.label} : vous n'êtes pas venu dans les 15 min.</p>
+                <div class="filters">
+                    <div class="filter">
+                        <h:outputLabel for="card" value="Carte de test"/>
+                        <h:inputText id="card" value="#{pen.cardNumber}" required="true" requiredMessage="Numéro de carte obligatoire"
+                                     maxlength="23" pt:inputmode="numeric" pt:autocomplete="off" pt:placeholder="4242 4242 4242 4242"/>
+                    </div>
+                    <h:commandButton id="submit" value="Payer la pénalité" action="#{reservationsBean.payPenalty(pen)}"/>
+                </div>
+            </h:form>
+        </ui:repeat>
         <h:form id="list">
             <ul class="reservations">
                 <ui:repeat value="#{reservationsBean.rows}" var="r">

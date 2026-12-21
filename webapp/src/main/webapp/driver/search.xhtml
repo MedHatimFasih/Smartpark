@@ -11,6 +11,7 @@
     </ui:define>
     <ui:define name="content">
         <h1>Rechercher un parking</h1>
+        <p class="hint">Cherchez par nom, ou cliquez sur « Me localiser » pour voir les parkings proches (le rayon compte alors).</p>
         <h:form id="search" styleClass="filters">
             <h:inputHidden id="lat" value="#{searchBean.latitude}"/>
             <h:inputHidden id="lon" value="#{searchBean.longitude}"/>
@@ -56,7 +57,7 @@
             <ul class="parkings">
                 <ui:repeat value="#{searchBean.results}" var="p">
                     <li>
-                        <div><strong>#{p.name}</strong><br/><span class="hint">#{p.address} · #{p.distanceMeters} m</span></div>
+                        <div><strong>#{p.name}</strong><br/><span class="hint">#{p.address}#{p.distanceMeters == null ? '' : ' · '.concat(p.distanceMeters).concat(' m')}</span></div>
                         <div class="free">#{p.freeSpots} place(s) libre(s)</div>
                         <div class="actions">
                             <h:commandButton id="favorite" value="☆ Favori" styleClass="secondary" action="#{searchBean.addFavorite(p.id)}"/>

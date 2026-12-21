@@ -56,6 +56,9 @@ function smartparkShowMap(lat, lon) {
         L.circleMarker([p.lat, p.lon], { radius: 9, color: p.free > 0 ? '#1b6b3a' : '#a3282b', fillOpacity: 0.8 })
             .addTo(smartparkMapInstance).bindPopup(popup);
     });
+    if (!hasPosition && results.length) {
+        smartparkMapInstance.fitBounds(results.map(function (p) { return [p.lat, p.lon]; }), { padding: [30, 30], maxZoom: 15 });
+    }
 }
 
 document.addEventListener('DOMContentLoaded', function () {

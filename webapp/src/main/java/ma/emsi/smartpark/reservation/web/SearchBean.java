@@ -29,11 +29,11 @@ public class SearchBean implements Serializable {
         private final String name;
         private final String address;
         private final int freeSpots;
-        private final long distanceMeters;
+        private final Long distanceMeters;
         private final double latitude;
         private final double longitude;
 
-        ParkingRow(long id, String name, String address, int freeSpots, long distanceMeters, double latitude, double longitude) {
+        ParkingRow(long id, String name, String address, int freeSpots, Long distanceMeters, double latitude, double longitude) {
             this.id = id;
             this.name = name;
             this.address = address;
@@ -47,7 +47,8 @@ public class SearchBean implements Serializable {
         public String getName() { return name; }
         public String getAddress() { return address; }
         public int getFreeSpots() { return freeSpots; }
-        public long getDistanceMeters() { return distanceMeters; }
+        /** null sans position. */
+        public Long getDistanceMeters() { return distanceMeters; }
     }
 
     @Inject
@@ -65,14 +66,10 @@ public class SearchBean implements Serializable {
     private List<ParkingRow> results;
 
     public String search() {
-        if (latitude == null || longitude == null) {
-            error("Cliquez sur « Me localiser » et autorisez la position dans le navigateur.");
-            return null;
-        }
         try {
             results = service.searchParkings(latitude, longitude, radius, category, onlyAvailable, name).stream()
                     .map(p -> new ParkingRow(p.id(), p.name(), p.address(), p.freeSpots(),
-                            Math.round(ScoringService.haversineMeters(latitude, longitude, p.latitude(), p.longitude())),
+                            latitude == null || longitude == null ? null : Math.round(ScoringService.haversineMeters(latitude, longitude, p.latitude(), p.longitude())),
                             p.latitude(), p.longitude()))
                     .toList();
         } catch (BusinessException e) {

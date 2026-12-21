@@ -9,7 +9,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import ma.emsi.smartpark.common.enums.SpotCategory;
+import ma.emsi.smartpark.parking.service.OpeningHours;
 
 /**
  * Lectures directes des tables d'autres modules (véhicules M1, places et parkings M2/M3, profils de score).
@@ -80,6 +82,32 @@ public class ReservationLookups {
         List<?> rows = em.createNativeQuery("SELECT s.id FROM parking_spot s JOIN parking_zone z ON z.id = s.zone_id WHERE z.parking_id IN (" + in(parkingIds) + ")")
                 .getResultList();
         return rows.stream().map(r -> ((Number) r).longValue()).toList();
+    }
+
+    /** Parkings ouverts aux conducteurs dont le nom contient ce texte (vide : tous), 50 au plus. */
+    public List<Long> activeParkings(String name) {
+        List<?> rows = em.createNativeQuery("SELECT id FROM parking WHERE active = TRUE AND deleted_at IS NULL "
+                        + "AND LOCATE(?1, name) > 0 ORDER BY name")
+                .setParameter(1, name).setMaxResults(50).getResultList();
+        return rows.stream().map(r -> ((Number) r).longValue()).toList();
+    }
+
+    /** Horaires par jour (MON… SUN) ; vide si le parking n'en a pas. */
+    public Map<String, List<String>> openingHours(long parkingId) {
+        List<?> rows = em.createNativeQuery("SELECT CAST(opening_hours AS CHAR) FROM parking WHERE id = ?1")
+                .setParameter(1, parkingId).getResultList();
+        return OpeningHours.fromJson(rows.isEmpty() || rows.get(0) == null ? null : String.valueOf(rows.get(0)));
+    }
+
+    /** Parmi ces réservations, celles dont le prix ou la pénalité est déjà réglé (settled_key, M8). */
+    public Set<Long> settled(Collection<Long> reservationIds) {
+        if (reservationIds.isEmpty()) {
+            return Set.of();
+        }
+        List<?> rows = em.createNativeQuery("SELECT DISTINCT reservation_id FROM payment WHERE settled_key IS NOT NULL "
+                        + "AND reservation_id IN (" + in(reservationIds) + ")")
+                .getResultList();
+        return rows.stream().map(r -> ((Number) r).longValue()).collect(java.util.stream.Collectors.toSet());
     }
 
     public Map<Long, String> plates(Collection<Long> vehicleIds) {

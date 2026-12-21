@@ -7,11 +7,15 @@ import jakarta.transaction.Transactional;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -26,10 +30,12 @@ import ma.emsi.smartpark.common.enums.SpotStatus;
 import ma.emsi.smartpark.common.error.BusinessException;
 import ma.emsi.smartpark.contract.NotificationService;
 import ma.emsi.smartpark.contract.ParkingQueryService;
+import ma.emsi.smartpark.contract.PaymentService;
 import ma.emsi.smartpark.contract.PricingService;
 import ma.emsi.smartpark.contract.QrCodeService;
 import ma.emsi.smartpark.contract.UserContext;
 import ma.emsi.smartpark.contract.dto.ParkingSummary;
+import ma.emsi.smartpark.contract.dto.PaymentResult;
 import ma.emsi.smartpark.contract.dto.QrCode;
 import ma.emsi.smartpark.contract.dto.Quote;
 import ma.emsi.smartpark.contract.dto.SpotSummary;
@@ -94,17 +100,34 @@ public class ReservationService {
     @Inject
     private QrCodeService qrCodes;
 
+    @Inject
+    private PaymentService payments;
+
     // ---------- recherche et proposition ----------
 
-    /** Parkings proches (M2), filtrés par nom et disponibilité. */
-    public List<ParkingSummary> searchParkings(double latitude, double longitude, Integer radiusMeters,
+    /** Parkings proches (M2), filtrés par nom et disponibilité ; sans position, tous les parkings portant ce nom. */
+    public List<ParkingSummary> searchParkings(Double latitude, Double longitude, Integer radiusMeters,
                                                SpotCategory category, boolean onlyAvailable, String name) {
         ParkingQueryService query = require(parkings, "La recherche des parkings (module M2)");
+        if (latitude == null || longitude == null) {
+            return lookups.activeParkings(name == null ? "" : name.strip()).stream()
+                    .map(id -> query.findById(id).orElse(null))
+                    .filter(java.util.Objects::nonNull)
+                    .map(p -> category == null ? p : new ParkingSummary(p.id(), p.name(), p.address(), p.latitude(), p.longitude(),
+                            freeSpots(query, p.id(), category)))
+                    .filter(p -> p.freeSpots() > 0 || !onlyAvailable && category == null)
+                    .toList();
+        }
         String filter = name == null ? "" : name.strip().toLowerCase(Locale.ROOT);
         return query.findNearby(latitude, longitude, radius(radiusMeters), category).stream()
                 .filter(p -> !onlyAvailable || p.freeSpots() > 0)
                 .filter(p -> filter.isEmpty() || p.name().toLowerCase(Locale.ROOT).contains(filter))
                 .toList();
+    }
+
+    private static int freeSpots(ParkingQueryService query, long parkingId, SpotCategory category) {
+        return (int) query.findSpots(parkingId).stream()
+                .filter(s -> s.active() && s.category() == category && s.status() == SpotStatus.LIBRE).count();
     }
 
     /** Places compatibles et libres sur le créneau, de la meilleure à la moins bonne. */
@@ -124,12 +147,15 @@ public class ReservationService {
         List<ParkingSummary> chosen;
         if (request.parkingId() != null) {
             chosen = List.of(parkingQuery.findById(request.parkingId()).orElseThrow(() -> BusinessException.notFound("Parking introuvable")));
+            requireOpen(request.parkingId(), request.start(), request.end());
         } else {
             if (request.latitude() == null || request.longitude() == null) {
                 throw invalid("Indiquez votre position ou choisissez un parking");
             }
             // Toutes catégories : M2 écarterait sinon un parking sans place libre maintenant, alors qu'on réserve pour plus tard
-            chosen = parkingQuery.findNearby(request.latitude(), request.longitude(), radius(request.radiusMeters()), null);
+            chosen = parkingQuery.findNearby(request.latitude(), request.longitude(), radius(request.radiusMeters()), null).stream()
+                    .filter(p -> isOpen(p.id(), request.start()) && isOpen(p.id(), request.end()))
+                    .toList();
         }
 
         List<Candidate> candidates = new ArrayList<>();
@@ -309,6 +335,7 @@ public class ReservationService {
             throw BusinessException.conflict("SPOT_TAKEN", "La place n'est pas libre jusqu'à cette heure");
         }
         SpotLabel spot = lookups.spotLabels(List.of(reservation.getSpotId())).get(reservation.getSpotId());
+        requireOpen(spot.parkingId(), newEnd, newEnd);
         Quote quote = pricingService.quote(spot.parkingId(), spot.category(), reservation.getStartTime(), newEnd, userId);
         reservation.extendTo(newEnd, quote.pricingRuleId(), quote.total());
         reservations.addHistory(new ReservationHistory(reservation.getId(), reservation.getStatus(), userId,
@@ -324,8 +351,43 @@ public class ReservationService {
             reservation.changeStatus(ReservationStatus.EXPIREE);
             reservations.addHistory(new ReservationHistory(reservation.getId(), ReservationStatus.EXPIREE, null,
                     "Aucune entrée 15 min après le début"));
+            BigDecimal penalty = noShowPenalties(List.of(reservation)).get(reservation.getId());
+            notifications.notifyUser(reservation.getUserId(), NotificationType.RESERVATION_REMINDER, "Réservation expirée",
+                    "Vous n'êtes pas venu pour le créneau du " + local(reservation.getStartTime()) + "."
+                            + (penalty == null ? "" : " Pénalité d'absence : " + price(penalty) + " DH, à payer dans « Mes réservations »."));
         }
         return overdue.size();
+    }
+
+    /** Pénalités d'absence restant à payer, par réservation ; rien si le prix du créneau a déjà été payé. */
+    public Map<Long, BigDecimal> noShowPenalties(List<Reservation> list) {
+        List<Reservation> expired = list.stream().filter(r -> r.getStatus() == ReservationStatus.EXPIREE).toList();
+        if (expired.isEmpty() || !pricing.isResolvable()) {
+            return Map.of();
+        }
+        Set<Long> settled = lookups.settled(expired.stream().map(Reservation::getId).toList());
+        Map<Long, BigDecimal> due = new HashMap<>();
+        for (Reservation r : expired) {
+            BigDecimal penalty = settled.contains(r.getId()) ? BigDecimal.ZERO : pricing.get().noShowPenalty(r.getPricingRuleId());
+            if (penalty.signum() > 0) {
+                due.put(r.getId(), penalty);
+            }
+        }
+        return due;
+    }
+
+    /** Le conducteur paie sa pénalité d'absence (M8 limite à 3 essais et interdit le double paiement). */
+    @Transactional
+    public PaymentResult payNoShow(long reservationId, String cardNumber) {
+        long userId = requireDriver();
+        Reservation reservation = reservations.findById(reservationId)
+                .filter(r -> r.getUserId() == userId)
+                .orElseThrow(() -> BusinessException.notFound("Réservation introuvable"));
+        BigDecimal penalty = noShowPenalties(List.of(reservation)).get(reservationId);
+        if (penalty == null) {
+            throw BusinessException.conflict("NO_PENALTY", "Aucune pénalité à payer pour cette réservation");
+        }
+        return payments.chargeNoShow(reservationId, penalty, cardNumber);
     }
 
     // ---------- règles communes ----------
@@ -348,6 +410,35 @@ public class ReservationService {
         if (request.start().isAfter(now.plus(MAX_ADVANCE))) {
             throw invalid("On réserve 30 jours à l'avance au plus");
         }
+    }
+
+    /** L'arrivée et la sortie doivent tomber pendant les heures d'ouverture ; la voiture peut rester la nuit. */
+    private void requireOpen(long parkingId, LocalDateTime... times) {
+        for (LocalDateTime time : times) {
+            if (!isOpen(parkingId, time)) {
+                ZonedDateTime local = time.atZone(ZoneOffset.UTC).withZoneSameInstant(LOCAL_ZONE);
+                String day = dayKey(local);
+                List<String> slot = lookups.openingHours(parkingId).get(day);
+                throw BusinessException.conflict("PARKING_CLOSED", "Parking fermé le " + local.format(DISPLAY) + ". Ouverture ce jour-là : "
+                        + (slot == null ? "aucune" : slot.get(0) + " - " + slot.get(1)));
+            }
+        }
+    }
+
+    /** Parking sans horaires : toujours ouvert. Jour absent : fermé. */
+    private boolean isOpen(long parkingId, LocalDateTime utc) {
+        Map<String, List<String>> hours = lookups.openingHours(parkingId);
+        if (hours.isEmpty()) {
+            return true;
+        }
+        ZonedDateTime local = utc.atZone(ZoneOffset.UTC).withZoneSameInstant(LOCAL_ZONE);
+        List<String> slot = hours.get(dayKey(local));
+        LocalTime time = local.toLocalTime().truncatedTo(ChronoUnit.MINUTES);
+        return slot != null && !time.isBefore(LocalTime.parse(slot.get(0))) && !time.isAfter(LocalTime.parse(slot.get(1)));
+    }
+
+    private static String dayKey(ZonedDateTime local) {
+        return local.getDayOfWeek().name().substring(0, 3);
     }
 
     private boolean canSee(Reservation reservation) {

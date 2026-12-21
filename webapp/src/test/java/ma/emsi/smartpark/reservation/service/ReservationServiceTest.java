@@ -64,6 +64,7 @@ class ReservationServiceTest {
     @Mock private ReservationLookups lookups;
     @Mock private UserContext userContext;
     @Mock private NotificationService notifications;
+    @Mock private ma.emsi.smartpark.contract.PaymentService payments;
     @Mock private Instance<ParkingQueryService> parkings;
     @Mock private Instance<PricingService> pricing;
     @Mock private ParkingQueryService parkingQuery;
@@ -241,7 +242,9 @@ class ReservationServiceTest {
     void expiresConfirmedReservationsWithSystemAsAuthor() {
         Reservation r = withId(new Reservation(3, 1, 10, 5, start, end, BigDecimal.TEN), 5);
         when(repository.findToExpire(any())).thenReturn(List.of(r));
+        when(pricingService.noShowPenalty(5)).thenReturn(BigDecimal.TEN);
         assertEquals(1, service.expireOverdue());
+        verify(notifications).notifyUser(eq(3L), any(), eq("Réservation expirée"), org.mockito.ArgumentMatchers.contains("10.00 DH"));
         assertEquals(ReservationStatus.EXPIREE, r.getStatus());
         ArgumentCaptor<ReservationHistory> history = ArgumentCaptor.forClass(ReservationHistory.class);
         verify(repository).addHistory(history.capture());
@@ -259,6 +262,49 @@ class ReservationServiceTest {
         service.extend(6, end.plusMinutes(30));
         assertEquals(end.plusMinutes(30), r.getEndTime());
         assertEquals(new BigDecimal("16.00"), r.getGuaranteedPrice());
+    }
+
+    @Test
+    void refusesArrivalOrExitOutsideOpeningHours() {
+        LocalDateTime day = LocalDateTime.now(ZoneOffset.UTC).plusDays(3).withHour(12).withMinute(0).withSecond(0).withNano(0);
+        java.time.ZonedDateTime noon = day.atZone(ZoneOffset.UTC).withZoneSameInstant(ReservationService.LOCAL_ZONE);
+        java.time.LocalTime t = noon.toLocalTime();
+        when(lookups.openingHours(1)).thenReturn(Map.of(noon.getDayOfWeek().name().substring(0, 3),
+                List.of(t.toString(), t.plusHours(2).toString())));
+        assertEquals(3, service.propose(slot(day, day.plusHours(2))).size());
+        assertEquals("PARKING_CLOSED", closed(day.minusMinutes(15), day.plusHours(1)));
+        assertEquals("PARKING_CLOSED", closed(day.plusHours(1), day.plusHours(2).plusMinutes(1)));
+        assertEquals("PARKING_CLOSED", closed(day.plusDays(1), day.plusDays(1).plusHours(1))); // jour sans horaires
+    }
+
+    private ReservationRequest slot(LocalDateTime from, LocalDateTime to) {
+        lenient().when(lookups.vehicles(3)).thenReturn(List.of(new ReservationLookups.VehicleOption(1, "A", SpotCategory.STANDARD)));
+        return new ReservationRequest(1, from, to, null, null, 1L, null, null);
+    }
+
+    private String closed(LocalDateTime from, LocalDateTime to) {
+        return assertThrows(BusinessException.class, () -> service.propose(slot(from, to))).getCode();
+    }
+
+    @Test
+    void noShowPenaltyIsDueOnlyOnceAndNotIfThePriceWasPaid() {
+        Reservation r = withId(new Reservation(3, 1, 10, 5, start, end, BigDecimal.TEN), 7);
+        when(repository.findById(7)).thenReturn(Optional.of(r));
+        assertEquals("NO_PENALTY", assertThrows(BusinessException.class, () -> service.payNoShow(7, "4242")).getCode());
+        r.changeStatus(ReservationStatus.EXPIREE);
+        lenient().when(pricingService.noShowPenalty(5)).thenReturn(BigDecimal.TEN);
+        service.payNoShow(7, "4242");
+        verify(payments).chargeNoShow(7, BigDecimal.TEN, "4242");
+        when(lookups.settled(List.of(7L))).thenReturn(Set.of(7L));
+        assertEquals("NO_PENALTY", assertThrows(BusinessException.class, () -> service.payNoShow(7, "4242")).getCode());
+    }
+
+    @Test
+    void searchesByNameWithoutPosition() {
+        when(lookups.activeParkings("Gar")).thenReturn(List.of(1L));
+        assertEquals(10, service.searchParkings(null, null, 2000, null, true, " Gar ").get(0).freeSpots());
+        assertEquals(1, service.searchParkings(null, null, 2000, SpotCategory.PMR, true, "Gar").get(0).freeSpots());
+        assertEquals(List.of(), service.searchParkings(null, null, 2000, SpotCategory.MOTO, false, "Gar"));
     }
 
     /** Deux demandes simultanées sur la dernière place : le verrou les fait passer l'une après l'autre, une seule gagne. */

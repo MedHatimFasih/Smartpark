@@ -11,4 +11,7 @@ public interface PaymentService {
 
     /** Lance un paiement. Une carte de test finissant par 0000 est refusée. */
     PaymentResult charge(long reservationId, BigDecimal amount, String testCardNumber);
+
+    /** Pénalité de non-présentation d'une réservation expirée, payée par son conducteur. */
+    PaymentResult chargeNoShow(long reservationId, BigDecimal penalty, String testCardNumber);
 }

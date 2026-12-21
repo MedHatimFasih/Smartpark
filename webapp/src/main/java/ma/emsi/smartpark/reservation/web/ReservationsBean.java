@@ -11,8 +11,10 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import ma.emsi.smartpark.common.enums.PaymentStatus;
 import ma.emsi.smartpark.common.enums.ReservationStatus;
 import ma.emsi.smartpark.common.error.BusinessException;
+import ma.emsi.smartpark.contract.dto.PaymentResult;
 import ma.emsi.smartpark.contract.dto.QrCode;
 import ma.emsi.smartpark.reservation.model.Reservation;
 import ma.emsi.smartpark.reservation.model.ReservationHistory;
@@ -68,10 +70,32 @@ public class ReservationsBean implements Serializable {
         public String getQrToken() { return qrToken; }
     }
 
+    /** Pénalité d'absence à payer. */
+    public static class Penalty implements Serializable {
+        private static final long serialVersionUID = 1L;
+        private final long id;
+        private final String label;
+        private final BigDecimal amount;
+        private String cardNumber;
+
+        Penalty(long id, String label, BigDecimal amount) {
+            this.id = id;
+            this.label = label;
+            this.amount = amount;
+        }
+
+        public long getId() { return id; }
+        public String getLabel() { return label; }
+        public BigDecimal getAmount() { return amount; }
+        public String getCardNumber() { return cardNumber; }
+        public void setCardNumber(String cardNumber) { this.cardNumber = cardNumber; }
+    }
+
     @Inject
     private ReservationService service;
 
     private List<Row> rows;
+    private List<Penalty> penalties;
 
     @PostConstruct
     void load() {
@@ -83,6 +107,9 @@ public class ReservationsBean implements Serializable {
                         Collectors.mapping(ReservationsBean::describe, Collectors.toList())));
         rows = list.stream().map(r -> new Row(r, spots.get(r.getSpotId()), plates.get(r.getVehicleId()),
                 history.getOrDefault(r.getId(), List.of()), service.cancellable(r), service.qr(r).orElse(null))).toList();
+        Map<Long, BigDecimal> due = service.noShowPenalties(list);
+        penalties = rows.stream().filter(r -> due.containsKey(r.getId()))
+                .map(r -> new Penalty(r.getId(), r.getPlace() + ", " + r.getStart(), ReservationService.price(due.get(r.getId())))).toList();
     }
 
     private static String describe(ReservationHistory h) {
@@ -111,6 +138,23 @@ public class ReservationsBean implements Serializable {
         }
         faces.getExternalContext().getFlash().setKeepMessages(true);
         return "/driver/reservations?faces-redirect=true";
+    }
+
+    public String payPenalty(Penalty penalty) {
+        FacesContext faces = FacesContext.getCurrentInstance();
+        try {
+            PaymentResult result = service.payNoShow(penalty.getId(), penalty.getCardNumber());
+            faces.addMessage(null, result.status() == PaymentStatus.SUCCEEDED ? new FacesMessage("Pénalité payée.")
+                    : new FacesMessage(FacesMessage.SEVERITY_ERROR, result.message(), null));
+        } catch (BusinessException e) {
+            faces.addMessage(null, new FacesMessage(FacesMessage.SEVERITY_ERROR, e.getMessage(), null));
+        }
+        faces.getExternalContext().getFlash().setKeepMessages(true);
+        return "/driver/reservations?faces-redirect=true";
+    }
+
+    public List<Penalty> getPenalties() {
+        return penalties;
     }
 
     public List<Row> getRows() {

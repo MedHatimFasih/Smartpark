@@ -20,6 +20,7 @@ import java.util.Map;
 import ma.emsi.smartpark.common.enums.ReservationStatus;
 import ma.emsi.smartpark.common.enums.SpotCategory;
 import ma.emsi.smartpark.common.error.BusinessException;
+import ma.emsi.smartpark.contract.dto.PaymentResult;
 import ma.emsi.smartpark.contract.dto.QrCode;
 import ma.emsi.smartpark.reservation.model.Reservation;
 import ma.emsi.smartpark.reservation.model.ReservationHistory;
@@ -40,6 +41,9 @@ public class ReservationResource {
     }
 
     public record ExtendRequest(LocalDateTime end) {
+    }
+
+    public record PenaltyPayment(String cardNumber) {
     }
 
     public record ReservationDto(long id, long vehicleId, String plate, long spotId, String spotNumber, Long parkingId,
@@ -70,8 +74,8 @@ public class ReservationResource {
     public record BookingDto(ReservationDto reservation, List<AlternativeDto> alternatives) {
     }
 
-    /** qr : seulement pour le conducteur ; null si la réservation est finie. */
-    public record DetailDto(ReservationDto reservation, List<HistoryDto> history, QrCode qr) {
+    /** qr : seulement pour le conducteur ; null si la réservation est finie. noShowPenalty : à payer, sinon null. */
+    public record DetailDto(ReservationDto reservation, List<HistoryDto> history, QrCode qr, BigDecimal noShowPenalty) {
     }
 
     @Inject
@@ -105,7 +109,8 @@ public class ReservationResource {
     public DetailDto get(@PathParam("id") long id) {
         Reservation r = service.get(id);
         return new DetailDto(ReservationDto.from(r, service.spotLabels(List.of(r)), service.plates(List.of(r))),
-                service.history(List.of(id)).stream().map(HistoryDto::from).toList(), service.qr(r).orElse(null));
+                service.history(List.of(id)).stream().map(HistoryDto::from).toList(), service.qr(r).orElse(null),
+                service.noShowPenalties(List.of(r)).get(id));
     }
 
     @DELETE
@@ -113,6 +118,13 @@ public class ReservationResource {
     public Response cancel(@PathParam("id") long id, @QueryParam("reason") String reason) {
         service.cancel(id, reason);
         return Response.noContent().build();
+    }
+
+    /** Pénalité d'absence d'une réservation expirée. Un refus de la carte renvoie 200 avec status FAILED. */
+    @POST
+    @Path("/{id: [0-9]+}/no-show-payment")
+    public PaymentResult payNoShow(@PathParam("id") long id, PenaltyPayment body) {
+        return service.payNoShow(id, body == null ? null : body.cardNumber());
     }
 
     /** [S] Prolonger : nouvelle fin en UTC. */
