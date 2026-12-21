@@ -4,7 +4,6 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import java.math.BigDecimal;
-import java.time.Duration;
 import java.time.LocalDateTime;
 import ma.emsi.smartpark.common.enums.SpotCategory;
 import ma.emsi.smartpark.common.error.BusinessException;
@@ -24,9 +23,6 @@ import ma.emsi.smartpark.pricing.repository.PricingRuleRepository;
 @ApplicationScoped
 @Transactional(Transactional.TxType.SUPPORTS)
 public class PricingServiceImpl implements PricingService {
-
-    /** Créneau réservable le plus long. */
-    static final Duration MAX_SLOT = Duration.ofDays(7);
 
     @Inject
     private PricingRuleRepository rules;
@@ -54,7 +50,7 @@ public class PricingServiceImpl implements PricingService {
         return PriceCalculator.latePenalty(rule(pricingRuleId), category, lateMinutes);
     }
 
-    /** Pénalité de non-présentation de la règle mémorisée (10 DH par défaut). */
+    @Override
     public BigDecimal noShowPenalty(long pricingRuleId) {
         return rule(pricingRuleId).getNoShowPenalty();
     }
@@ -68,11 +64,8 @@ public class PricingServiceImpl implements PricingService {
         if (category == null || start == null || end == null) {
             throw new BusinessException(400, "VALIDATION_ERROR", "Catégorie, début et fin obligatoires");
         }
-        if (!end.isAfter(start)) {
+        if (!end.isAfter(start.plusSeconds(59))) {
             throw new BusinessException(400, "VALIDATION_ERROR", "La fin du créneau doit suivre son début");
-        }
-        if (Duration.between(start, end).compareTo(MAX_SLOT) > 0) {
-            throw new BusinessException(400, "VALIDATION_ERROR", "Créneau limité à 7 jours");
         }
         PricingRule rule = applicableRule(parkingId, start);
         BigDecimal occupancy = occupancyOverride != null ? occupancyOverride
@@ -81,7 +74,9 @@ public class PricingServiceImpl implements PricingService {
         if (subscriberOverride != null) {
             subscriber = subscriberOverride ? rule.getDiscountSubscriber() : null;
         } else if (driverId != null) {
-            subscriber = subscriptions.activeDiscount(driverId, start.toLocalDate()).orElse(null);
+            // Le taux vient de la règle (paramètre daté et modifiable) ; M8 dit seulement si le conducteur est abonné.
+            subscriber = subscriptions.activeDiscount(driverId, start.toLocalDate()).isPresent()
+                    ? rule.getDiscountSubscriber() : null;
         }
         return PriceCalculator.quote(rule, category, start, end, occupancy, holidays.isHoliday(start.toLocalDate()), subscriber);
     }

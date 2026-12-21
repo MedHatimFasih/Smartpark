@@ -1,1 +1,30 @@
-/* Styles de M8 - Paiement et factures */
+/* Styles de M8 - Paiement et factures. Utilise le kit .sp-* de m02.css */
+
+.m08-kpi-text { font-size: 1.15rem; padding-top: .35rem; }
+
+.m08-payables { display: flex; flex-direction: column; }
+.m08-payable { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.5rem; padding: .9rem 1.1rem; border-bottom: 1px solid #edf1f5; }
+.m08-payable:last-child { border-bottom: 0; }
+.m08-payable-amount { display: flex; align-items: center; gap: 1rem; }
+.m08-payable-amount b { font-size: 1.25rem; color: var(--sp-navy); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.m08-attempts { margin-top: .3rem; }
+
+.m08-pay-summary { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: .9rem 1rem; margin-bottom: .9rem; border-radius: 8px; background: var(--sp-navy); color: #fff; }
+.m08-pay-summary b { font-size: 1.5rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.m08-card { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .06em; }
+
+.m08-plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-top: 1rem; }
+.m08-plan { display: flex; flex-direction: column; gap: .5rem; padding: 1.1rem; background: #fff; border: 1px solid #e3eaf1; border-radius: var(--sp-radius); box-shadow: var(--sp-shadow); }
+.m08-plan h3 { margin: 0; color: var(--sp-navy); font-size: 1.05rem; }
+.m08-plan-price { margin: 0; }
+.m08-plan-price b { font-size: 1.5rem; color: var(--sp-teal); }
+.m08-plan-price span { color: var(--sp-muted); }
+.m08-plan ul { margin: 0 0 .5rem; padding-left: 1.1rem; color: var(--sp-muted); font-size: .9rem; flex: 1; }
+
+/* Page gestionnaire */
+.m08-refund-max { font-size: .85rem; color: var(--sp-muted); }
+.m08-amount-neg { color: var(--sp-red); }
+
+@media (max-width: 720px) {
+    .m08-payable-amount { width: 100%; justify-content: space-between; }
+}

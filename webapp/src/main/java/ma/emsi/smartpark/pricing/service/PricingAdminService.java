@@ -25,6 +25,7 @@ import ma.emsi.smartpark.common.validation.RequestValidator;
 import ma.emsi.smartpark.pricing.model.Holiday;
 import ma.emsi.smartpark.pricing.model.PricingRule;
 import ma.emsi.smartpark.pricing.repository.HolidayRepository;
+import ma.emsi.smartpark.pricing.repository.PricingAuditRepository;
 import ma.emsi.smartpark.pricing.repository.PricingRuleRepository;
 import ma.emsi.smartpark.pricing.service.dto.HolidayRequest;
 import ma.emsi.smartpark.pricing.service.dto.RuleRequest;
@@ -47,6 +48,9 @@ public class PricingAdminService {
 
     @Inject
     private PricingServiceImpl pricing;
+
+    @Inject
+    private PricingAuditRepository audit;
 
     @Inject
     private AccessGuard guard;
@@ -96,7 +100,11 @@ public class PricingAdminService {
         rule.setTimeFactors(request.coefOffPeak(), request.coefPeak(), request.coefSundayHoliday());
         rule.setDiscountsAndPenalties(request.discountSubscriber(), request.discountLongStay(), request.discountMax(),
                 request.latePenaltyFactor(), request.noShowPenalty());
-        return rules.save(rule);
+        PricingRule saved = rules.save(rule);
+        audit.record(guard.currentUserId(), "PRICING_RULE_CREATED",
+                (parkingId == null ? "Règle globale" : "Parking " + parkingId) + " · version " + saved.getVersion()
+                        + " · id " + saved.getId() + " · valable dès " + saved.getValidFrom());
+        return saved;
     }
 
     /** Simulation pour la page : occupation et abonnement choisis par le gestionnaire. */
@@ -125,12 +133,16 @@ public class PricingAdminService {
         if (holidays.isHoliday(request.day())) {
             throw BusinessException.conflict("HOLIDAY_EXISTS", "Ce jour est déjà férié");
         }
-        return holidays.save(new Holiday(request.day(), request.label().trim(), guard.currentUserId()));
+        Holiday saved = holidays.save(new Holiday(request.day(), request.label().trim(), guard.currentUserId()));
+        audit.record(guard.currentUserId(), "HOLIDAY_ADDED", saved.getDay() + " · " + saved.getLabel());
+        return saved;
     }
 
     public void deleteHoliday(long id) {
         guard.requireRole(RoleName.ADMIN);
-        holidays.delete(holidays.findById(id).orElseThrow(() -> BusinessException.notFound("Jour férié introuvable")));
+        Holiday holiday = holidays.findById(id).orElseThrow(() -> BusinessException.notFound("Jour férié introuvable"));
+        holidays.delete(holiday);
+        audit.record(guard.currentUserId(), "HOLIDAY_DELETED", holiday.getDay() + " · " + holiday.getLabel());
     }
 
     /** Noms des auteurs des versions (lecture seule de la table user de M1, sans ses classes). */

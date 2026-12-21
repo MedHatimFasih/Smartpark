@@ -1,0 +1,375 @@
+<ui:composition xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:h="jakarta.faces.html" xmlns:ui="jakarta.faces.facelets" xmlns:f="jakarta.faces.core"
+                xmlns:p="http://primefaces.org/ui" xmlns:a="jakarta.faces.passthrough"
+                template="/WEB-INF/templates/layout.xhtml">
+    <!-- M2 - Fiche d'un parking : zones, places, horaires, personnel. Responsable : Idriss. Bean : parkingDetailBean -->
+    <f:metadata>
+        <f:viewParam name="id" value="#{parkingDetailBean.id}"/>
+        <f:viewAction action="#{parkingDetailBean.load}"/>
+    </f:metadata>
+    <ui:param name="pageTitle" value="#{parkingDetailBean.parking.name}"/>
+    <ui:define name="head">
+        <link rel="stylesheet" href="#{request.contextPath}/resources/vendor/leaflet/leaflet.css"/>
+        <h:outputStylesheet library="css" name="m02.css"/>
+        <script src="#{request.contextPath}/resources/vendor/leaflet/leaflet.js"></script>
+        <h:outputScript library="js" name="m02.js"/>
+    </ui:define>
+    <ui:define name="content">
+        <p:growl id="growl" showDetail="true" life="5000"/>
+
+        <h:panelGroup layout="block" styleClass="sp-empty" rendered="#{parkingDetailBean.parking eq null}">
+            <strong>#{m02['detail.notfound']}</strong>
+            <h:link outcome="/manager/parkings" value="#{m02['detail.back']}"/>
+        </h:panelGroup>
+
+        <h:panelGroup id="page" layout="block" rendered="#{parkingDetailBean.parking ne null}">
+            <ui:param name="pk" value="#{parkingDetailBean.parking}"/>
+            <ui:param name="cap" value="#{parkingDetailBean.capacity}"/>
+
+            <div class="sp-header">
+                <div>
+                    <div class="sp-breadcrumb">
+                        <h:link outcome="/manager/parkings" value="#{m02['parkings.title']}"/> / #{pk.name}
+                    </div>
+                    <h1>#{pk.name}
+                        <h:outputText styleClass="sp-badge #{pk.active ? 'is-green' : 'is-grey'}"
+                                      value="#{pk.active ? m02['status.active'] : m02['status.inactive']}"/>
+                    </h1>
+                    <p>#{pk.address}</p>
+                </div>
+                <div class="sp-actions">
+                    <p:linkButton outcome="/manager/spots" value="#{m02['detail.openGrid']}" icon="pi pi-th-large"
+                                  styleClass="ui-button-outlined">
+                        <f:param name="parking" value="#{pk.id}"/>
+                    </p:linkButton>
+                </div>
+            </div>
+
+            <!-- Capacité -->
+            <h:panelGroup id="capacity" layout="block" styleClass="sp-kpis">
+                <div class="sp-kpi">
+                    <span class="sp-kpi-label">#{m02['kpi.capacity']}</span>
+                    <span class="sp-kpi-value">#{cap.capacity}</span>
+                    <span class="sp-kpi-hint">#{parkingDetailBean.zones.size()} #{m02['detail.zones'].toLowerCase()}</span>
+                </div>
+                <div class="sp-kpi is-green">
+                    <span class="sp-kpi-label">#{m02['spot.LIBRE']}</span>
+                    <span class="sp-kpi-value">#{cap.freeSpots}</span>
+                </div>
+                <div class="sp-kpi is-blue">
+                    <span class="sp-kpi-label">#{m02['spot.RESERVEE']}</span>
+                    <span class="sp-kpi-value">#{cap.reservedSpots}</span>
+                </div>
+                <div class="sp-kpi is-red">
+                    <span class="sp-kpi-label">#{m02['spot.OCCUPEE']}</span>
+                    <span class="sp-kpi-value">#{cap.occupiedSpots}</span>
+                </div>
+                <div class="sp-kpi is-grey">
+                    <span class="sp-kpi-label">#{m02['spot.INDISPONIBLE']}</span>
+                    <span class="sp-kpi-value">#{cap.unavailableSpots}</span>
+                </div>
+            </h:panelGroup>
+
+            <div class="sp-grid-2">
+                <!-- Localisation -->
+                <div class="sp-panel">
+                    <div class="sp-panel-head"><h2>#{m02['form.location']}</h2>
+                        <small class="sp-mono">#{pk.latitude}, #{pk.longitude}</small></div>
+                    <div id="m02DetailMap" class="m02-map" data-lat="#{pk.latitude}" data-lng="#{pk.longitude}"
+                         data-name="#{pk.name}" style="height: 260px"></div>
+                </div>
+                <!-- Horaires -->
+                <div class="sp-panel">
+                    <div class="sp-panel-head"><h2>#{m02['form.hours']}</h2></div>
+                    <div class="sp-panel-body">
+                        <table class="m02-hours">
+                            <tbody>
+                            <ui:repeat value="#{parkingDetailBean.openingDays}" var="d">
+                                <tr>
+                                    <th scope="row">#{d.label}</th>
+                                    <td>
+                                        <h:outputText value="#{d.from} – #{d.to}" rendered="#{d.open}"/>
+                                        <h:outputText value="#{m02['hours.closed']}" styleClass="is-closed" rendered="#{not d.open}"/>
+                                    </td>
+                                </tr>
+                            </ui:repeat>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Zones et places -->
+            <h:form id="zonesForm">
+                <div class="sp-grid-2" style="grid-template-columns: minmax(260px, 1fr) minmax(320px, 2fr)">
+                    <div class="sp-panel">
+                        <div class="sp-panel-head">
+                            <h2>#{m02['detail.zones']}</h2>
+                            <p:commandButton value="#{m02['zone.new']}" icon="pi pi-plus" styleClass="ui-button-sm"
+                                             action="#{parkingDetailBean.newZone}" process="@this"
+                                             update=":zoneDialogForm" oncomplete="PF('zoneDialog').show()"/>
+                        </div>
+                        <div class="sp-panel-body is-flush">
+                            <h:panelGroup layout="block" styleClass="sp-empty" rendered="#{empty parkingDetailBean.zones}">
+                                <strong>#{m02['zone.empty']}</strong>#{m02['zone.empty.hint']}
+                            </h:panelGroup>
+                            <ul class="m02-zone-list">
+                                <ui:repeat value="#{parkingDetailBean.zones}" var="z">
+                                    <li class="m02-zone #{parkingDetailBean.selectedZone.id eq z.id ? 'is-selected' : ''}">
+                                        <p:commandLink action="#{parkingDetailBean.selectZone(z)}" process="@this"
+                                                       update=":zonesForm" styleClass="m02-zone-link">
+                                            <span class="m02-zone-code">#{z.code}</span>
+                                            <span class="m02-zone-label">#{z.label}</span>
+                                            <span class="sp-cell-sub">#{m02['zone.floor']} #{z.floor}</span>
+                                        </p:commandLink>
+                                        <span class="sp-row-actions">
+                                            <p:commandButton icon="pi pi-pencil" styleClass="ui-button-flat ui-button-sm"
+                                                             title="#{m02['action.edit']}" action="#{parkingDetailBean.editZone(z)}"
+                                                             process="@this" update=":zoneDialogForm" oncomplete="PF('zoneDialog').show()"/>
+                                            <p:commandButton icon="pi pi-trash" styleClass="ui-button-flat ui-button-danger ui-button-sm"
+                                                             title="#{m02['action.delete']}" action="#{parkingDetailBean.deleteZone(z)}"
+                                                             process="@this" update=":zonesForm :capacity :growl">
+                                                <p:confirm header="#{m02['confirm.title']}" message="#{m02['confirm.zone.delete']}"
+                                                           icon="pi pi-exclamation-triangle"/>
+                                            </p:commandButton>
+                                        </span>
+                                    </li>
+                                </ui:repeat>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="sp-panel">
+                        <div class="sp-panel-head">
+                            <h2>
+                                #{m02['detail.spots']}
+                                <h:outputText value=" · #{parkingDetailBean.selectedZone.label}"
+                                              rendered="#{parkingDetailBean.selectedZone ne null}"/>
+                            </h2>
+                            <h:panelGroup styleClass="sp-actions" rendered="#{parkingDetailBean.selectedZone ne null}">
+                                <p:commandButton value="#{m02['spot.generate']}" icon="pi pi-clone"
+                                                 styleClass="ui-button-outlined ui-button-sm" type="button"
+                                                 onclick="PF('generateDialog').show()"/>
+                                <p:commandButton value="#{m02['spot.new']}" icon="pi pi-plus" styleClass="ui-button-sm"
+                                                 action="#{parkingDetailBean.newSpot}" process="@this"
+                                                 update=":spotDialogForm" oncomplete="PF('spotDialog').show()"/>
+                            </h:panelGroup>
+                        </div>
+                        <div class="sp-panel-body is-flush">
+                            <h:panelGroup layout="block" styleClass="sp-empty" rendered="#{parkingDetailBean.selectedZone eq null}">
+                                <strong>#{m02['spot.pickZone']}</strong>#{m02['spot.pickZone.hint']}
+                            </h:panelGroup>
+                            <p:dataTable id="spots" var="s" value="#{parkingDetailBean.spots}" styleClass="sp-table"
+                                         rendered="#{parkingDetailBean.selectedZone ne null}"
+                                         paginator="true" rows="15" paginatorPosition="bottom" reflow="true"
+                                         paginatorAlwaysVisible="false" emptyMessage="#{m02['spot.empty']}">
+                                <p:column headerText="#{m02['col.number']}" sortBy="#{s.number}">
+                                    <span class="sp-cell-main">#{s.number}</span>
+                                </p:column>
+                                <p:column headerText="#{m02['col.category']}" sortBy="#{s.category}">
+                                    <span class="m02-cat is-#{s.category}">#{m02['cat.'.concat(s.category)]}</span>
+                                </p:column>
+                                <p:column headerText="#{m02['col.state']}" sortBy="#{s.status}">
+                                    <h:outputText styleClass="sp-badge #{s.status eq 'LIBRE' ? 'is-green' : (s.status eq 'RESERVEE' ? 'is-blue' : (s.status eq 'OCCUPEE' ? 'is-red' : 'is-grey'))}"
+                                                  value="#{m02['spot.'.concat(s.status)]}"/>
+                                </p:column>
+                                <p:column headerText="#{m02['col.walking']}" styleClass="sp-num" priority="4">
+                                    #{s.walkingMeters} m
+                                </p:column>
+                                <p:column headerText="#{m02['col.actions']}">
+                                    <div class="sp-row-actions">
+                                        <p:commandButton icon="pi pi-pencil" styleClass="ui-button-flat ui-button-sm"
+                                                         title="#{m02['action.edit']}" action="#{parkingDetailBean.editSpot(s)}"
+                                                         process="@this" update=":spotDialogForm" oncomplete="PF('spotDialog').show()"/>
+                                        <p:commandButton icon="pi pi-trash" styleClass="ui-button-flat ui-button-danger ui-button-sm"
+                                                         title="#{m02['action.delete']}" action="#{parkingDetailBean.deleteSpot(s)}"
+                                                         process="@this" update=":zonesForm :capacity :growl">
+                                            <p:confirm header="#{m02['confirm.title']}" message="#{m02['confirm.spot.delete']}"
+                                                       icon="pi pi-exclamation-triangle"/>
+                                        </p:commandButton>
+                                    </div>
+                                </p:column>
+                            </p:dataTable>
+                        </div>
+                    </div>
+                </div>
+            </h:form>
+
+            <!-- Personnel affecté -->
+            <h:form id="staffForm">
+                <div class="sp-panel">
+                    <div class="sp-panel-head">
+                        <h2>#{m02['staff.title']}</h2>
+                        <small>#{m02['staff.hint']}</small>
+                    </div>
+                    <h:panelGroup layout="block" styleClass="sp-filters" rendered="#{sessionBean.hasRole('ADMIN')}">
+                        <div class="sp-filter is-wide">
+                            <p:outputLabel for="staffUser" value="#{m02['staff.user']}"/>
+                            <p:selectOneMenu id="staffUser" value="#{parkingDetailBean.staffUserId}" filter="true"
+                                             filterMatchMode="contains" required="true"
+                                             requiredMessage="#{m02['error.staff.user']}">
+                                <f:selectItem itemLabel="#{m02['staff.choose']}" noSelectionOption="true"/>
+                                <f:selectItems value="#{parkingDetailBean.assignableUsers}" var="u"
+                                               itemValue="#{u.id}" itemLabel="#{u.fullName} (#{u.email})"/>
+                            </p:selectOneMenu>
+                        </div>
+                        <div class="sp-filter">
+                            <p:outputLabel for="staffRole" value="#{m02['staff.role']}"/>
+                            <p:selectOneMenu id="staffRole" value="#{parkingDetailBean.staffRole}">
+                                <f:selectItem itemValue="MANAGER" itemLabel="#{m02['role.MANAGER']}"/>
+                                <f:selectItem itemValue="AGENT" itemLabel="#{m02['role.AGENT']}"/>
+                            </p:selectOneMenu>
+                        </div>
+                        <p:commandButton value="#{m02['staff.assign']}" icon="pi pi-user-plus"
+                                         action="#{parkingDetailBean.assignStaff}" process="@form" update="@form :growl"/>
+                    </h:panelGroup>
+                    <p:dataTable var="st" value="#{parkingDetailBean.staff}" styleClass="sp-table" reflow="true"
+                                 emptyMessage="#{m02['staff.empty']}">
+                        <p:column headerText="#{m02['col.person']}">
+                            <span class="sp-cell-main">#{st.user.fullName}</span>
+                            <span class="sp-cell-sub">#{st.user.email}</span>
+                        </p:column>
+                        <p:column headerText="#{m02['staff.role']}">
+                            <h:outputText styleClass="sp-badge no-dot #{st.staffRole eq 'MANAGER' ? 'is-blue' : 'is-amber'}"
+                                          value="#{m02['role.'.concat(st.staffRole)]}"/>
+                        </p:column>
+                        <p:column headerText="#{m02['col.assignedAt']}" priority="3">
+                            <h:outputText value="#{st.assignedAt}">
+                                <f:convertDateTime type="localDateTime" pattern="dd/MM/yyyy HH:mm"/>
+                            </h:outputText>
+                        </p:column>
+                        <p:column headerText="#{m02['col.actions']}" rendered="#{sessionBean.hasRole('ADMIN')}">
+                            <div class="sp-row-actions">
+                                <p:commandButton icon="pi pi-user-minus" styleClass="ui-button-flat ui-button-danger ui-button-sm"
+                                                 title="#{m02['staff.unassign']}" action="#{parkingDetailBean.unassign(st)}"
+                                                 process="@this" update=":staffForm :growl">
+                                    <p:confirm header="#{m02['confirm.title']}" message="#{m02['confirm.unassign']}"
+                                               icon="pi pi-exclamation-triangle"/>
+                                </p:commandButton>
+                            </div>
+                        </p:column>
+                    </p:dataTable>
+                </div>
+            </h:form>
+        </h:panelGroup>
+
+        <!-- Dialogue : zone -->
+        <p:dialog widgetVar="zoneDialog" header="#{m02['zone.form']}" modal="true" responsive="true" width="520"
+                  styleClass="sp-dialog" closeOnEscape="true">
+            <h:form id="zoneDialogForm">
+                <div class="sp-form">
+                    <div class="sp-field">
+                        <p:outputLabel for="code" value="#{m02['field.zone.code']}" styleClass="sp-required"/>
+                        <p:inputText id="code" value="#{parkingDetailBean.zone.code}" required="true" maxlength="20"
+                                     requiredMessage="#{m02['error.zone.code']}" a:placeholder="B"/>
+                        <p:message for="code"/>
+                    </div>
+                    <div class="sp-field">
+                        <p:outputLabel for="floor" value="#{m02['field.zone.floor']}" styleClass="sp-required"/>
+                        <p:spinner id="floor" value="#{parkingDetailBean.zone.floor}" min="-10" max="50" required="true"
+                                   requiredMessage="#{m02['error.zone.floor']}"/>
+                        <p:message for="floor"/>
+                    </div>
+                    <div class="sp-field is-full">
+                        <p:outputLabel for="label" value="#{m02['field.zone.label']}" styleClass="sp-required"/>
+                        <p:inputText id="label" value="#{parkingDetailBean.zone.label}" required="true" maxlength="80"
+                                     requiredMessage="#{m02['error.zone.label']}" a:placeholder="#{m02['field.zone.label.placeholder']}"/>
+                        <p:message for="label"/>
+                    </div>
+                </div>
+                <div class="sp-form-actions">
+                    <p:commandButton value="#{m02['action.cancel']}" type="button" styleClass="ui-button-secondary ui-button-outlined"
+                                     onclick="PF('zoneDialog').hide()"/>
+                    <p:commandButton value="#{m02['action.save']}" icon="pi pi-check" action="#{parkingDetailBean.saveZone}"
+                                     process="@form" update="@form :zonesForm :capacity :growl"
+                                     oncomplete="if (args &amp;&amp; !args.validationFailed) PF('zoneDialog').hide()"/>
+                </div>
+            </h:form>
+        </p:dialog>
+
+        <!-- Dialogue : place -->
+        <p:dialog widgetVar="spotDialog" header="#{m02['spot.form']}" modal="true" responsive="true" width="520"
+                  styleClass="sp-dialog" closeOnEscape="true">
+            <h:form id="spotDialogForm">
+                <div class="sp-form">
+                    <div class="sp-field">
+                        <p:outputLabel for="number" value="#{m02['field.spot.number']}" styleClass="sp-required"/>
+                        <p:inputText id="number" value="#{parkingDetailBean.spot.number}" required="true" maxlength="10"
+                                     requiredMessage="#{m02['error.spot.number']}" a:placeholder="B-012"/>
+                        <p:message for="number"/>
+                    </div>
+                    <div class="sp-field">
+                        <p:outputLabel for="category" value="#{m02['field.spot.category']}"/>
+                        <p:selectOneMenu id="category" value="#{parkingDetailBean.spot.category}">
+                            <f:selectItem itemValue="STANDARD" itemLabel="#{m02['cat.STANDARD']}"/>
+                            <f:selectItem itemValue="PMR" itemLabel="#{m02['cat.PMR']}"/>
+                            <f:selectItem itemValue="ELECTRIQUE" itemLabel="#{m02['cat.ELECTRIQUE']}"/>
+                            <f:selectItem itemValue="MOTO" itemLabel="#{m02['cat.MOTO']}"/>
+                        </p:selectOneMenu>
+                    </div>
+                    <div class="sp-field is-full">
+                        <p:outputLabel for="walking" value="#{m02['field.spot.walking']}"/>
+                        <p:spinner id="walking" value="#{parkingDetailBean.spot.walkingMeters}" min="0" max="2000" suffix=" m"/>
+                        <span class="sp-help">#{m02['field.spot.walking.help']}</span>
+                    </div>
+                </div>
+                <div class="sp-form-actions">
+                    <p:commandButton value="#{m02['action.cancel']}" type="button" styleClass="ui-button-secondary ui-button-outlined"
+                                     onclick="PF('spotDialog').hide()"/>
+                    <p:commandButton value="#{m02['action.save']}" icon="pi pi-check" action="#{parkingDetailBean.saveSpot}"
+                                     process="@form" update="@form :zonesForm :capacity :growl"
+                                     oncomplete="if (args &amp;&amp; !args.validationFailed) PF('spotDialog').hide()"/>
+                </div>
+            </h:form>
+        </p:dialog>
+
+        <!-- Dialogue : génération de places -->
+        <p:dialog widgetVar="generateDialog" header="#{m02['spot.generate']}" modal="true" responsive="true" width="520"
+                  styleClass="sp-dialog" closeOnEscape="true">
+            <h:form id="generateForm">
+                <p class="sp-note">#{m02['spot.generate.help']}</p>
+                <div class="sp-form">
+                    <div class="sp-field">
+                        <p:outputLabel for="prefix" value="#{m02['field.spot.prefix']}" styleClass="sp-required"/>
+                        <p:inputText id="prefix" value="#{parkingDetailBean.spotPrefix}" required="true" maxlength="6"
+                                     requiredMessage="#{m02['error.spot.prefix']}" a:placeholder="B-"/>
+                        <p:message for="prefix"/>
+                    </div>
+                    <div class="sp-field">
+                        <p:outputLabel for="count" value="#{m02['field.spot.count']}" styleClass="sp-required"/>
+                        <p:spinner id="count" value="#{parkingDetailBean.spotCount}" min="1" max="200" required="true"
+                                   requiredMessage="#{m02['error.spot.count']}"/>
+                        <p:message for="count"/>
+                    </div>
+                    <div class="sp-field is-full">
+                        <p:outputLabel for="gcat" value="#{m02['field.spot.category']}"/>
+                        <p:selectOneMenu id="gcat" value="#{parkingDetailBean.spotCategory}">
+                            <f:selectItem itemValue="STANDARD" itemLabel="#{m02['cat.STANDARD']}"/>
+                            <f:selectItem itemValue="PMR" itemLabel="#{m02['cat.PMR']}"/>
+                            <f:selectItem itemValue="ELECTRIQUE" itemLabel="#{m02['cat.ELECTRIQUE']}"/>
+                            <f:selectItem itemValue="MOTO" itemLabel="#{m02['cat.MOTO']}"/>
+                        </p:selectOneMenu>
+                    </div>
+                </div>
+                <div class="sp-form-actions">
+                    <p:commandButton value="#{m02['action.cancel']}" type="button" styleClass="ui-button-secondary ui-button-outlined"
+                                     onclick="PF('generateDialog').hide()"/>
+                    <p:commandButton value="#{m02['spot.generate.run']}" icon="pi pi-check" action="#{parkingDetailBean.generateSpots}"
+                                     process="@form" update="@form :zonesForm :capacity :growl"
+                                     oncomplete="if (args &amp;&amp; !args.validationFailed) PF('generateDialog').hide()"/>
+                </div>
+            </h:form>
+        </p:dialog>
+
+        <h:form>
+            <p:confirmDialog global="true" showEffect="fade" responsive="true" width="420">
+                <p:commandButton value="#{m02['action.no']}" type="button" styleClass="ui-confirmdialog-no ui-button-flat"/>
+                <p:commandButton value="#{m02['action.yes']}" type="button" styleClass="ui-confirmdialog-yes"/>
+            </p:confirmDialog>
+        </h:form>
+
+        <script>
+            document.addEventListener('DOMContentLoaded', function () { M02.initDetail('m02DetailMap'); });
+        </script>
+    </ui:define>
+</ui:composition>

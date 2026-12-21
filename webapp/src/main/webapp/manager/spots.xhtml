@@ -1,13 +1,210 @@
 <ui:composition xmlns="http://www.w3.org/1999/xhtml"
-                xmlns:h="jakarta.faces.html" xmlns:ui="jakarta.faces.facelets" xmlns:f="jakarta.faces.core" xmlns:p="http://primefaces.org/ui"
+                xmlns:h="jakarta.faces.html" xmlns:ui="jakarta.faces.facelets" xmlns:f="jakarta.faces.core"
+                xmlns:p="http://primefaces.org/ui" xmlns:a="jakarta.faces.passthrough"
                 template="/WEB-INF/templates/layout.xhtml">
-    <ui:param name="pageTitle" value="Plan des places"/>
+    <!-- M3 - Plan des places en grille colorée, temps réel, maintenance. Responsable : Idriss. Bean : spotMapBean -->
+    <f:metadata>
+        <f:viewParam name="parking" value="#{spotMapBean.parkingId}"/>
+    </f:metadata>
+    <ui:param name="pageTitle" value="#{m03['spots.title']}"/>
     <ui:define name="head">
+        <h:outputStylesheet library="css" name="m02.css"/>
         <h:outputStylesheet library="css" name="m03.css"/>
+        <h:outputScript library="js" name="m03.js"/>
     </ui:define>
     <ui:define name="content">
-        <h1>Plan des places</h1>
-        <p class="todo"><strong>À développer</strong> · M3 · Idriss · Sprint 3</p>
-        <p>Plan des places en grille, en temps réel.</p>
+        <p:growl id="growl" showDetail="true" life="5000"/>
+
+        <div class="sp-header">
+            <div>
+                <h1>#{m03['spots.title']}</h1>
+                <p>#{m03['spots.subtitle']}</p>
+            </div>
+            <div class="m03-live" id="m03Live" data-state="off" aria-live="polite">
+                <span class="m03-live-dot"></span>
+                <span class="m03-live-on">#{m03['live.on']}</span>
+                <span class="m03-live-off">#{m03['live.off']}</span>
+            </div>
+        </div>
+
+        <h:form id="gridForm">
+            <div class="sp-panel">
+                <div class="sp-filters">
+                    <div class="sp-filter is-wide">
+                        <p:outputLabel for="parking" value="#{m03['filter.parking']}"/>
+                        <p:selectOneMenu id="parking" value="#{spotMapBean.parkingId}" filter="true" filterMatchMode="contains">
+                            <f:selectItem itemLabel="#{m03['filter.parking.choose']}" noSelectionOption="true"/>
+                            <f:selectItems value="#{spotMapBean.parkings}" var="pk" itemValue="#{pk.id}" itemLabel="#{pk.name}"/>
+                            <p:ajax listener="#{spotMapBean.changeParking}" update="@form"
+                                    oncomplete="M03.connect(#{spotMapBean.parkingId eq null ? 'null' : spotMapBean.parkingId})"/>
+                        </p:selectOneMenu>
+                    </div>
+                    <div class="sp-filter">
+                        <p:outputLabel for="zone" value="#{m03['filter.zone']}"/>
+                        <p:selectOneMenu id="zone" value="#{spotMapBean.zoneId}" disabled="#{spotMapBean.parkingId eq null}">
+                            <f:selectItem itemLabel="#{m03['filter.all']}" noSelectionOption="true"/>
+                            <f:selectItems value="#{spotMapBean.zones}" var="z" itemValue="#{z.id}" itemLabel="#{z.code} · #{z.label}"/>
+                            <p:ajax update="grid counters"/>
+                        </p:selectOneMenu>
+                    </div>
+                    <div class="sp-filter">
+                        <p:outputLabel for="status" value="#{m03['filter.status']}"/>
+                        <p:selectOneMenu id="status" value="#{spotMapBean.statusFilter}" disabled="#{spotMapBean.parkingId eq null}">
+                            <f:selectItem itemValue="" itemLabel="#{m03['filter.all']}"/>
+                            <f:selectItem itemValue="LIBRE" itemLabel="#{m03['status.LIBRE']}"/>
+                            <f:selectItem itemValue="RESERVEE" itemLabel="#{m03['status.RESERVEE']}"/>
+                            <f:selectItem itemValue="OCCUPEE" itemLabel="#{m03['status.OCCUPEE']}"/>
+                            <f:selectItem itemValue="INDISPONIBLE" itemLabel="#{m03['status.INDISPONIBLE']}"/>
+                            <p:ajax update="grid"/>
+                        </p:selectOneMenu>
+                    </div>
+                    <div class="sp-filter">
+                        <p:outputLabel for="category" value="#{m03['filter.category']}"/>
+                        <p:selectOneMenu id="category" value="#{spotMapBean.categoryFilter}" disabled="#{spotMapBean.parkingId eq null}">
+                            <f:selectItem itemValue="" itemLabel="#{m03['filter.all']}"/>
+                            <f:selectItem itemValue="STANDARD" itemLabel="#{m03['cat.STANDARD']}"/>
+                            <f:selectItem itemValue="PMR" itemLabel="#{m03['cat.PMR']}"/>
+                            <f:selectItem itemValue="ELECTRIQUE" itemLabel="#{m03['cat.ELECTRIQUE']}"/>
+                            <f:selectItem itemValue="MOTO" itemLabel="#{m03['cat.MOTO']}"/>
+                            <p:ajax update="grid"/>
+                        </p:selectOneMenu>
+                    </div>
+                </div>
+
+                <h:panelGroup layout="block" styleClass="sp-empty" rendered="#{spotMapBean.parkingId eq null}">
+                    <strong>#{m03['spots.choose']}</strong>#{m03['spots.choose.hint']}
+                </h:panelGroup>
+
+                <!-- Compteurs : mis à jour par le serveur et par le WebSocket -->
+                <h:panelGroup id="counters" layout="block" styleClass="m03-counters" rendered="#{spotMapBean.parkingId ne null}">
+                    <span class="m03-counter is-LIBRE"><b data-count="LIBRE">#{spotMapBean.count('LIBRE')}</b> #{m03['status.LIBRE']}</span>
+                    <span class="m03-counter is-RESERVEE"><b data-count="RESERVEE">#{spotMapBean.count('RESERVEE')}</b> #{m03['status.RESERVEE']}</span>
+                    <span class="m03-counter is-OCCUPEE"><b data-count="OCCUPEE">#{spotMapBean.count('OCCUPEE')}</b> #{m03['status.OCCUPEE']}</span>
+                    <span class="m03-counter is-INDISPONIBLE"><b data-count="INDISPONIBLE">#{spotMapBean.count('INDISPONIBLE')}</b> #{m03['status.INDISPONIBLE']}</span>
+                    <span class="m03-rate">
+                        #{m03['spots.occupancy']}
+                        <b><h:outputText value="#{spotMapBean.occupancyRate}"><f:convertNumber maxFractionDigits="0"/></h:outputText> %</b>
+                    </span>
+                </h:panelGroup>
+
+                <h:panelGroup id="grid" layout="block" styleClass="sp-panel-body" rendered="#{spotMapBean.parkingId ne null}">
+                    <h:panelGroup layout="block" styleClass="sp-empty" rendered="#{empty spotMapBean.spots}">
+                        <strong>#{m03['spots.none']}</strong>#{m03['spots.none.hint']}
+                    </h:panelGroup>
+                    <ui:repeat value="#{spotMapBean.zones}" var="z">
+                        <h:panelGroup layout="block" styleClass="m03-zone"
+                                      rendered="#{spotMapBean.zoneId eq null or spotMapBean.zoneId eq z.id}">
+                            <h3 class="m03-zone-title">
+                                <span class="m02-zone-code">#{z.code}</span> #{z.label}
+                                <small>#{m03['zone.floor']} #{z.floor}</small>
+                            </h3>
+                            <div class="m03-grid" role="list">
+                                <ui:repeat value="#{spotMapBean.spots}" var="s">
+                                    <p:commandLink rendered="#{s.zone.id eq z.id}" a:role="listitem"
+                                                   styleClass="m03-spot is-#{s.status}" a:data-spot-id="#{s.id}"
+                                                   a:title="#{s.number} · #{m03['status.'.concat(s.status)]} · #{m03['cat.'.concat(s.category)]}"
+                                                   action="#{spotMapBean.select(s)}" process="@this"
+                                                   update=":spotDialogForm" oncomplete="PF('spotDialog').show()">
+                                        <span class="m03-spot-number">#{s.number}</span>
+                                        <span class="m03-spot-cat is-#{s.category}">#{m03['catShort.'.concat(s.category)]}</span>
+                                        <span class="m03-spot-status" data-status-label="true">#{m03['status.'.concat(s.status)]}</span>
+                                    </p:commandLink>
+                                </ui:repeat>
+                            </div>
+                        </h:panelGroup>
+                    </ui:repeat>
+                </h:panelGroup>
+
+                <div class="m03-legend">
+                    <span><i class="is-LIBRE"></i>#{m03['status.LIBRE']}</span>
+                    <span><i class="is-RESERVEE"></i>#{m03['status.RESERVEE']}</span>
+                    <span><i class="is-OCCUPEE"></i>#{m03['status.OCCUPEE']}</span>
+                    <span><i class="is-INDISPONIBLE"></i>#{m03['status.INDISPONIBLE']}</span>
+                    <span class="sp-muted">#{m03['legend.click']}</span>
+                </div>
+            </div>
+
+            <!-- Repli quand le WebSocket est coupé : rafraîchit la grille toutes les 15 s -->
+            <p:poll widgetVar="m03Poll" interval="15" autoStart="false" process="@this" update="grid counters"/>
+            <p:remoteCommand name="m03Refresh" process="@this" update="grid counters"/>
+        </h:form>
+
+        <!-- Dialogue : détail d'une place -->
+        <p:dialog widgetVar="spotDialog" header="#{m03['detail.title']}" modal="true" responsive="true" width="720"
+                  styleClass="sp-dialog" closeOnEscape="true">
+            <h:form id="spotDialogForm">
+                <ui:param name="sel" value="#{spotMapBean.selected}"/>
+                <h:panelGroup layout="block" rendered="#{sel ne null}">
+                    <div class="m03-detail-head">
+                        <span class="m03-spot is-#{sel.status} is-static">
+                            <span class="m03-spot-number">#{sel.number}</span>
+                        </span>
+                        <dl class="sp-dl">
+                            <dt>#{m03['detail.state']}</dt>
+                            <dd><h:outputText styleClass="sp-badge m03-badge-#{sel.status}" value="#{m03['status.'.concat(sel.status)]}"/></dd>
+                            <dt>#{m03['detail.category']}</dt>
+                            <dd>#{m03['cat.'.concat(sel.category)]}</dd>
+                            <dt>#{m03['detail.zone']}</dt>
+                            <dd>#{sel.zone.code} · #{sel.zone.label}</dd>
+                            <dt>#{m03['detail.walking']}</dt>
+                            <dd>#{sel.walkingMeters} m</dd>
+                        </dl>
+                    </div>
+
+                    <h:panelGroup layout="block" styleClass="m03-maintenance"
+                                  rendered="#{sel.status eq 'LIBRE' or sel.status eq 'INDISPONIBLE'}">
+                        <div class="sp-field is-full">
+                            <p:outputLabel for="reason" value="#{m03['maintenance.reason']}" styleClass="sp-required"/>
+                            <p:inputText id="reason" value="#{spotMapBean.reason}" required="true" maxlength="255"
+                                         requiredMessage="#{m03['error.reason']}"
+                                         a:placeholder="#{m03['maintenance.reason.placeholder']}"/>
+                            <p:message for="reason"/>
+                        </div>
+                        <div class="sp-actions">
+                            <p:commandButton value="#{m03['maintenance.start']}" icon="pi pi-wrench" styleClass="ui-button-warning"
+                                             rendered="#{sel.status eq 'LIBRE'}" action="#{spotMapBean.startMaintenance}"
+                                             process="@form" update="@form :gridForm:grid :gridForm:counters :growl"
+                                             oncomplete="if (args &amp;&amp; !args.validationFailed) PF('spotDialog').hide()"/>
+                            <p:commandButton value="#{m03['maintenance.end']}" icon="pi pi-check" styleClass="ui-button-success"
+                                             rendered="#{sel.status eq 'INDISPONIBLE'}" action="#{spotMapBean.endMaintenance}"
+                                             process="@form" update="@form :gridForm:grid :gridForm:counters :growl"
+                                             oncomplete="if (args &amp;&amp; !args.validationFailed) PF('spotDialog').hide()"/>
+                        </div>
+                    </h:panelGroup>
+                    <h:panelGroup layout="block" styleClass="sp-note is-amber"
+                                  rendered="#{sel.status eq 'RESERVEE' or sel.status eq 'OCCUPEE'}">
+                        #{m03['maintenance.blocked']}
+                    </h:panelGroup>
+
+                    <h3 class="m03-subtitle">#{m03['history.title']}</h3>
+                    <p:dataTable var="h" value="#{spotMapBean.history}" styleClass="sp-table" reflow="true"
+                                 paginator="true" rows="8" paginatorAlwaysVisible="false" paginatorPosition="bottom"
+                                 emptyMessage="#{m03['history.empty']}">
+                        <p:column headerText="#{m03['history.date']}">
+                            <h:outputText value="#{h.changedAt}"><f:convertDateTime type="localDateTime" pattern="dd/MM/yyyy HH:mm:ss"/></h:outputText>
+                        </p:column>
+                        <p:column headerText="#{m03['history.change']}">
+                            <span class="sp-badge m03-badge-#{h.oldStatus}">#{m03['status.'.concat(h.oldStatus)]}</span>
+                            <i class="pi pi-arrow-right sp-muted" aria-hidden="true"></i>
+                            <span class="sp-badge m03-badge-#{h.newStatus}">#{m03['status.'.concat(h.newStatus)]}</span>
+                        </p:column>
+                        <p:column headerText="#{m03['history.source']}">
+                            #{m03['source.'.concat(h.source)]}
+                            <span class="sp-cell-sub">#{h.changedBy.fullName}</span>
+                        </p:column>
+                        <p:column headerText="#{m03['history.reason']}" priority="3">#{h.reason}</p:column>
+                    </p:dataTable>
+                </h:panelGroup>
+            </h:form>
+        </p:dialog>
+
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                M03.init('#{request.contextPath}', #{spotMapBean.parkingId eq null ? 'null' : spotMapBean.parkingId}, {
+                    LIBRE: '#{m03['status.LIBRE']}', RESERVEE: '#{m03['status.RESERVEE']}',
+                    OCCUPEE: '#{m03['status.OCCUPEE']}', INDISPONIBLE: '#{m03['status.INDISPONIBLE']}'
+                });
+            });
+        </script>
     </ui:define>
 </ui:composition>

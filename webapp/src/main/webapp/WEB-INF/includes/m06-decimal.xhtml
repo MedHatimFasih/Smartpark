@@ -1,0 +1,13 @@
+<ui:composition xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:h="jakarta.faces.html" xmlns:ui="jakarta.faces.facelets" xmlns:f="jakarta.faces.core"
+                xmlns:p="http://primefaces.org/ui">
+    <!-- M6 - Champ décimal du formulaire de version tarifaire. Responsable : Idriss.
+         Paramètres : fid, label, bean, prop, min, max, suffix -->
+    <div class="sp-field">
+        <p:outputLabel for="#{fid}" value="#{label}" styleClass="sp-required"/>
+        <p:inputNumber id="#{fid}" value="#{bean[prop]}" minValue="#{min}" maxValue="#{max}" decimalPlaces="2"
+                       decimalSeparator="," thousandSeparator=" " symbol="#{suffix}" symbolPosition="s"
+                       required="true" requiredMessage="#{m06['error.required']} #{label}"/>
+        <p:message for="#{fid}"/>
+    </div>
+</ui:composition>

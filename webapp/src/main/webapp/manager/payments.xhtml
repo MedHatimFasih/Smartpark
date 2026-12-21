@@ -1,0 +1,207 @@
+<ui:composition xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:h="jakarta.faces.html" xmlns:ui="jakarta.faces.facelets" xmlns:f="jakarta.faces.core"
+                xmlns:p="http://primefaces.org/ui" xmlns:a="jakarta.faces.passthrough"
+                template="/WEB-INF/templates/layout.xhtml">
+    <!-- M8 - Suivi des paiements et remboursements (admin, gestionnaire). Responsable : Idriss. Bean : paymentAdminBean -->
+    <ui:param name="pageTitle" value="#{m08['admin.title']}"/>
+    <ui:define name="head">
+        <h:outputStylesheet library="css" name="m02.css"/>
+        <h:outputStylesheet library="css" name="m08.css"/>
+    </ui:define>
+    <ui:define name="content">
+        <p:growl id="growl" showDetail="true" life="5000"/>
+
+        <div class="sp-header">
+            <div>
+                <h1>#{m08['admin.title']}</h1>
+                <p>#{m08['admin.subtitle']}</p>
+            </div>
+        </div>
+
+        <h:panelGroup id="kpis" layout="block" styleClass="sp-kpis">
+            <div class="sp-kpi is-green">
+                <span class="sp-kpi-label">#{m08['kpi.revenue']}</span>
+                <span class="sp-kpi-value"><h:outputText value="#{paymentAdminBean.revenue}"><f:convertNumber minFractionDigits="2" maxFractionDigits="2"/></h:outputText> DH</span>
+                <span class="sp-kpi-hint">#{m08['kpi.revenue.hint']}</span>
+            </div>
+            <div class="sp-kpi is-blue">
+                <span class="sp-kpi-label">#{m08['kpi.refunded']}</span>
+                <span class="sp-kpi-value"><h:outputText value="#{paymentAdminBean.refundedTotal}"><f:convertNumber minFractionDigits="2" maxFractionDigits="2"/></h:outputText> DH</span>
+            </div>
+            <div class="sp-kpi">
+                <span class="sp-kpi-label">#{m08['kpi.count']}</span>
+                <span class="sp-kpi-value">#{paymentAdminBean.payments.size()}</span>
+                <span class="sp-kpi-hint">#{m08['kpi.count.hint']}</span>
+            </div>
+        </h:panelGroup>
+
+        <h:form id="listForm">
+            <div class="sp-panel">
+                <div class="sp-filters">
+                    <div class="sp-filter is-wide">
+                        <p:outputLabel for="search" value="#{m08['filter.search']}"/>
+                        <p:inputText id="search" value="#{paymentAdminBean.search}" a:placeholder="#{m08['filter.search.placeholder']}">
+                            <p:ajax event="keyup" delay="350" update="table :kpis"/>
+                        </p:inputText>
+                    </div>
+                    <div class="sp-filter">
+                        <p:outputLabel for="status" value="#{m08['filter.status']}"/>
+                        <p:selectOneMenu id="status" value="#{paymentAdminBean.statusFilter}">
+                            <f:selectItem itemValue="" itemLabel="#{m08['filter.all']}"/>
+                            <f:selectItem itemValue="SUCCEEDED" itemLabel="#{m08['status.SUCCEEDED']}"/>
+                            <f:selectItem itemValue="FAILED" itemLabel="#{m08['status.FAILED']}"/>
+                            <f:selectItem itemValue="PENDING" itemLabel="#{m08['status.PENDING']}"/>
+                            <f:selectItem itemValue="REFUNDED" itemLabel="#{m08['status.REFUNDED']}"/>
+                            <p:ajax update="table :kpis"/>
+                        </p:selectOneMenu>
+                    </div>
+                    <div class="sp-filter">
+                        <p:outputLabel for="purpose" value="#{m08['filter.purpose']}"/>
+                        <p:selectOneMenu id="purpose" value="#{paymentAdminBean.purposeFilter}">
+                            <f:selectItem itemValue="" itemLabel="#{m08['filter.all']}"/>
+                            <f:selectItem itemValue="RESERVATION" itemLabel="#{m08['purpose.RESERVATION']}"/>
+                            <f:selectItem itemValue="EXIT" itemLabel="#{m08['purpose.EXIT']}"/>
+                            <f:selectItem itemValue="NO_SHOW" itemLabel="#{m08['purpose.NO_SHOW']}"/>
+                            <f:selectItem itemValue="SUBSCRIPTION" itemLabel="#{m08['purpose.SUBSCRIPTION']}"/>
+                            <p:ajax update="table :kpis"/>
+                        </p:selectOneMenu>
+                    </div>
+                    <div class="sp-filter">
+                        <p:outputLabel for="from" value="#{m08['filter.from']}"/>
+                        <p:datePicker id="from" value="#{paymentAdminBean.from}" pattern="dd/MM/yyyy" locale="fr" showButtonBar="true">
+                            <p:ajax event="dateSelect" update="table :kpis"/>
+                            <p:ajax event="change" update="table :kpis"/>
+                        </p:datePicker>
+                    </div>
+                    <div class="sp-filter">
+                        <p:outputLabel for="to" value="#{m08['filter.to']}"/>
+                        <p:datePicker id="to" value="#{paymentAdminBean.to}" pattern="dd/MM/yyyy" locale="fr" showButtonBar="true">
+                            <p:ajax event="dateSelect" update="table :kpis"/>
+                            <p:ajax event="change" update="table :kpis"/>
+                        </p:datePicker>
+                    </div>
+                </div>
+
+                <p:dataTable id="table" var="py" value="#{paymentAdminBean.payments}" styleClass="sp-table" reflow="true"
+                             paginator="true" rows="15" paginatorPosition="bottom" rowsPerPageTemplate="15,30,60"
+                             paginatorTemplate="{CurrentPageReport} {FirstPageLink} {PreviousPageLink} {PageLinks} {NextPageLink} {LastPageLink} {RowsPerPageDropdown}"
+                             currentPageReportTemplate="{startRecord}-{endRecord} / {totalRecords}"
+                             sortBy="#{py.createdAt}" sortOrder="descending">
+                    <f:facet name="emptyMessage">
+                        <div class="sp-empty"><strong>#{m08['payments.empty']}</strong>#{m08['admin.empty.hint']}</div>
+                    </f:facet>
+                    <p:column headerText="#{m08['col.date']}" sortBy="#{py.createdAt}">
+                        <h:outputText value="#{py.createdAt}"><f:convertDateTime type="localDateTime" pattern="dd/MM/yyyy HH:mm"/></h:outputText>
+                    </p:column>
+                    <p:column headerText="#{m08['col.driver']}" priority="3">
+                        <span class="sp-cell-main">#{py.driver.fullName}</span>
+                        <span class="sp-cell-sub">#{py.driver.email}</span>
+                    </p:column>
+                    <p:column headerText="#{m08['col.purpose']}">
+                        #{m08['purpose.'.concat(py.purpose)]}
+                        <span class="sp-cell-sub">
+                            <h:outputText value="#{m08['col.reservation']} N° #{py.reservationId}" rendered="#{py.reservationId ne null}"/>
+                            <h:outputText value=" · #{m08['type.REFUND']}" rendered="#{py.type eq 'REFUND'}"/>
+                        </span>
+                    </p:column>
+                    <p:column headerText="#{m08['col.amount']}" styleClass="sp-num" sortBy="#{py.amount}">
+                        <h:outputText value="#{py.amount}" styleClass="#{py.type eq 'REFUND' ? 'm08-amount-neg' : ''}">
+                            <f:convertNumber minFractionDigits="2" maxFractionDigits="2"/>
+                        </h:outputText> DH
+                    </p:column>
+                    <p:column headerText="#{m08['col.status']}" sortBy="#{py.status}">
+                        <h:outputText styleClass="sp-badge #{py.status eq 'SUCCEEDED' ? 'is-green' : (py.status eq 'FAILED' ? 'is-red' : (py.status eq 'REFUNDED' ? 'is-blue' : 'is-amber'))}"
+                                      value="#{m08['status.'.concat(py.status)]}"/>
+                        <span class="sp-cell-sub">#{m08['col.attempt']} #{py.attempt}/3</span>
+                    </p:column>
+                    <p:column headerText="#{m08['col.reference']}" priority="4">
+                        <span class="sp-mono">#{py.transactionRef}</span>
+                    </p:column>
+                    <p:column headerText="#{m08['col.actions']}">
+                        <div class="sp-row-actions">
+                            <p:commandButton icon="pi pi-eye" styleClass="ui-button-flat" title="#{m08['action.details']}"
+                                             action="#{paymentAdminBean.select(py)}" process="@this"
+                                             update=":detailForm" oncomplete="PF('detailDialog').show()"/>
+                            <p:commandButton icon="pi pi-replay" styleClass="ui-button-flat ui-button-warning"
+                                             title="#{m08['action.refund']}"
+                                             rendered="#{py.type eq 'CHARGE' and py.status eq 'SUCCEEDED'}"
+                                             action="#{paymentAdminBean.select(py)}" process="@this"
+                                             update=":refundForm" oncomplete="PF('refundDialog').show()"/>
+                        </div>
+                    </p:column>
+                </p:dataTable>
+            </div>
+        </h:form>
+
+        <!-- Détail -->
+        <p:dialog widgetVar="detailDialog" header="#{m08['detail.title']}" modal="true" responsive="true" width="560"
+                  styleClass="sp-dialog" closeOnEscape="true">
+            <h:form id="detailForm">
+                <ui:param name="py" value="#{paymentAdminBean.selected}"/>
+                <h:panelGroup layout="block" rendered="#{py ne null}">
+                    <dl class="sp-dl">
+                        <dt>#{m08['col.reference']}</dt><dd class="sp-mono">#{empty py.transactionRef ? '—' : py.transactionRef}</dd>
+                        <dt>#{m08['col.driver']}</dt><dd>#{py.driver.fullName}</dd>
+                        <dt>#{m08['col.purpose']}</dt><dd>#{m08['purpose.'.concat(py.purpose)]} · #{m08['type.'.concat(py.type)]}</dd>
+                        <dt>#{m08['col.amount']}</dt>
+                        <dd><h:outputText value="#{py.amount}"><f:convertNumber minFractionDigits="2" maxFractionDigits="2"/></h:outputText> DH</dd>
+                        <dt>#{m08['col.status']}</dt><dd>#{m08['status.'.concat(py.status)]} (#{m08['col.attempt']} #{py.attempt}/3)</dd>
+                        <dt>#{m08['col.card']}</dt><dd>#{empty py.cardLast4 ? '—' : '•••• '.concat(py.cardLast4)}</dd>
+                        <dt>#{m08['col.date']}</dt>
+                        <dd><h:outputText value="#{py.createdAt}"><f:convertDateTime type="localDateTime" pattern="dd/MM/yyyy HH:mm:ss"/></h:outputText></dd>
+                        <dt>#{m08['col.processedAt']}</dt>
+                        <dd><h:outputText value="#{py.processedAt}"><f:convertDateTime type="localDateTime" pattern="dd/MM/yyyy HH:mm:ss"/></h:outputText></dd>
+                        <dt>#{m08['col.failure']}</dt><dd>#{empty py.failureReason ? '—' : py.failureReason}</dd>
+                        <dt>#{m08['col.refundReason']}</dt><dd>#{empty py.reason ? '—' : py.reason}</dd>
+                    </dl>
+                </h:panelGroup>
+            </h:form>
+        </p:dialog>
+
+        <!-- Remboursement -->
+        <p:dialog widgetVar="refundDialog" header="#{m08['refund.title']}" modal="true" responsive="true" width="500"
+                  styleClass="sp-dialog" closeOnEscape="true">
+            <h:form id="refundForm">
+                <ui:param name="py" value="#{paymentAdminBean.selected}"/>
+                <h:panelGroup layout="block" rendered="#{py ne null}">
+                    <div class="m08-pay-summary">
+                        <span>#{m08['purpose.'.concat(py.purpose)]} · #{py.driver.fullName}</span>
+                        <b><h:outputText value="#{py.amount}"><f:convertNumber minFractionDigits="2" maxFractionDigits="2"/></h:outputText> DH</b>
+                    </div>
+                    <div class="sp-form">
+                        <div class="sp-field is-full">
+                            <p:outputLabel for="amount" value="#{m08['refund.amount']}" styleClass="sp-required"/>
+                            <p:inputNumber id="amount" value="#{paymentAdminBean.refundAmount}" minValue="0.01" maxValue="#{py.amount}"
+                                           decimalPlaces="2" decimalSeparator="," thousandSeparator=" " symbol=" DH" symbolPosition="s"
+                                           required="true" requiredMessage="#{m08['error.refund.amount']}"/>
+                            <span class="m08-refund-max">#{m08['refund.max']} #{py.amount} DH</span>
+                            <p:message for="amount"/>
+                        </div>
+                        <div class="sp-field is-full">
+                            <p:outputLabel for="reason" value="#{m08['refund.reason']}" styleClass="sp-required"/>
+                            <p:inputTextarea id="reason" value="#{paymentAdminBean.refundReason}" rows="3" maxlength="255"
+                                             required="true" requiredMessage="#{m08['error.refund.reason']}"/>
+                            <p:message for="reason"/>
+                        </div>
+                    </div>
+                    <div class="sp-form-actions">
+                        <p:commandButton value="#{m08['action.cancel']}" type="button" styleClass="ui-button-secondary ui-button-outlined"
+                                         onclick="PF('refundDialog').hide()"/>
+                        <p:commandButton value="#{m08['action.refund']}" icon="pi pi-replay" styleClass="ui-button-warning"
+                                         action="#{paymentAdminBean.refund}" process="@form" update="@form :listForm :kpis :growl"
+                                         oncomplete="if (args &amp;&amp; !args.validationFailed) PF('refundDialog').hide()">
+                            <p:confirm header="#{m08['confirm.title']}" message="#{m08['confirm.refund']}" icon="pi pi-exclamation-triangle"/>
+                        </p:commandButton>
+                    </div>
+                </h:panelGroup>
+            </h:form>
+        </p:dialog>
+
+        <h:form>
+            <p:confirmDialog global="true" showEffect="fade" responsive="true" width="420">
+                <p:commandButton value="#{m08['action.cancel']}" type="button" styleClass="ui-confirmdialog-no ui-button-flat"/>
+                <p:commandButton value="#{m08['action.confirm']}" type="button" styleClass="ui-confirmdialog-yes"/>
+            </p:confirmDialog>
+        </h:form>
+    </ui:define>
+</ui:composition>

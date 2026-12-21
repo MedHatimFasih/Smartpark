@@ -1,1 +1,9 @@
-/* Styles de M4 - Simulation IoT */
+/* Styles de M4 - Simulation IoT (page des capteurs). Utilise le kit .sp-* de m02.css */
+
+.m04-payload { display: block; max-width: 42ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8rem; background: var(--sp-pale); padding: .15rem .4rem; border-radius: 4px; }
+.m04-detail-head { display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: flex-start; justify-content: space-between; padding-bottom: .9rem; margin-bottom: .5rem; border-bottom: 1px solid #e8eef4; }
+.m04-detail-head .sp-cell-main { font-size: 1.15rem; margin-right: .5rem; }
+
+@media (max-width: 720px) {
+    .m04-payload { max-width: 24ch; }
+}

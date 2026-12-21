@@ -1,13 +1,260 @@
 <ui:composition xmlns="http://www.w3.org/1999/xhtml"
-                xmlns:h="jakarta.faces.html" xmlns:ui="jakarta.faces.facelets" xmlns:f="jakarta.faces.core" xmlns:p="http://primefaces.org/ui"
+                xmlns:h="jakarta.faces.html" xmlns:ui="jakarta.faces.facelets" xmlns:f="jakarta.faces.core"
+                xmlns:p="http://primefaces.org/ui" xmlns:a="jakarta.faces.passthrough"
                 template="/WEB-INF/templates/layout.xhtml">
-    <ui:param name="pageTitle" value="Paiements"/>
+    <!-- M8 - Paiements du conducteur : paiement simulé, historique, factures PDF, abonnement. Responsable : Idriss. Bean : paymentBean -->
+    <ui:param name="pageTitle" value="#{m08['payments.title']}"/>
     <ui:define name="head">
+        <h:outputStylesheet library="css" name="m02.css"/>
         <h:outputStylesheet library="css" name="m08.css"/>
+        <h:outputScript library="js" name="m08.js"/>
     </ui:define>
     <ui:define name="content">
-        <h1>Paiements</h1>
-        <p class="todo"><strong>À développer</strong> · M8 · Idriss · Sprint 5</p>
-        <p>Paiement simulé, historique et factures.</p>
+        <p:growl id="growl" showDetail="true" life="6000"/>
+
+        <div class="sp-header">
+            <div>
+                <h1>#{m08['payments.title']}</h1>
+                <p>#{m08['payments.subtitle']}</p>
+            </div>
+        </div>
+
+        <h:panelGroup id="kpis" layout="block" styleClass="sp-kpis">
+            <div class="sp-kpi is-green">
+                <span class="sp-kpi-label">#{m08['kpi.paid']}</span>
+                <span class="sp-kpi-value"><h:outputText value="#{paymentBean.totalPaid}"><f:convertNumber minFractionDigits="2" maxFractionDigits="2"/></h:outputText> DH</span>
+            </div>
+            <div class="sp-kpi is-amber">
+                <span class="sp-kpi-label">#{m08['kpi.toPay']}</span>
+                <span class="sp-kpi-value">#{paymentBean.payable.size()}</span>
+                <span class="sp-kpi-hint">#{m08['kpi.toPay.hint']}</span>
+            </div>
+            <div class="sp-kpi is-blue">
+                <span class="sp-kpi-label">#{m08['kpi.invoices']}</span>
+                <span class="sp-kpi-value">#{paymentBean.invoices.size()}</span>
+            </div>
+            <div class="sp-kpi #{paymentBean.subscription ne null ? 'is-green' : 'is-grey'}">
+                <span class="sp-kpi-label">#{m08['kpi.subscription']}</span>
+                <span class="sp-kpi-value m08-kpi-text">#{paymentBean.subscription ne null ? paymentBean.subscription.plan : m08['subscription.none']}</span>
+                <h:outputText styleClass="sp-kpi-hint" rendered="#{paymentBean.subscription ne null}"
+                              value="#{m08['subscription.until']} #{paymentBean.subscription.endDate}"/>
+            </div>
+        </h:panelGroup>
+
+        <!-- À payer -->
+        <h:form id="payableForm">
+            <div class="sp-panel">
+                <div class="sp-panel-head">
+                    <h2>#{m08['payable.title']}</h2>
+                    <small>#{m08['payable.hint']}</small>
+                </div>
+                <h:panelGroup layout="block" styleClass="sp-empty" rendered="#{empty paymentBean.payable}">
+                    <strong>#{m08['payable.empty']}</strong>#{m08['payable.empty.hint']}
+                </h:panelGroup>
+                <h:panelGroup layout="block" styleClass="m08-payables" rendered="#{not empty paymentBean.payable}">
+                    <ui:repeat value="#{paymentBean.payable}" var="it">
+                        <div class="m08-payable">
+                            <div>
+                                <span class="sp-cell-main">#{it.label}</span>
+                                <span class="sp-cell-sub">
+                                    <h:outputText value="#{it.start}"><f:convertDateTime type="localDateTime" pattern="dd/MM/yyyy HH:mm"/></h:outputText>
+                                    →
+                                    <h:outputText value="#{it.end}"><f:convertDateTime type="localDateTime" pattern="dd/MM/yyyy HH:mm"/></h:outputText>
+                                </span>
+                                <h:outputText styleClass="sp-badge is-red m08-attempts" rendered="#{it.attempts gt 0}"
+                                              value="#{m08['payable.failed']} (#{it.attempts}/3)"/>
+                            </div>
+                            <div class="m08-payable-amount">
+                                <b><h:outputText value="#{it.amount}"><f:convertNumber minFractionDigits="2" maxFractionDigits="2"/></h:outputText> DH</b>
+                                <p:commandButton value="#{it.attempts gt 0 ? m08['action.retry'] : m08['action.pay']}"
+                                                 icon="pi pi-credit-card" disabled="#{it.attempts ge 3}"
+                                                 action="#{paymentBean.selectToPay(it)}" process="@this"
+                                                 update=":payForm" oncomplete="PF('payDialog').show()"/>
+                            </div>
+                        </div>
+                    </ui:repeat>
+                </h:panelGroup>
+            </div>
+        </h:form>
+
+        <!-- Historique et factures -->
+        <h:form id="historyForm">
+            <p:tabView styleClass="sp-tabs">
+                <p:tab title="#{m08['tab.history']}">
+                    <div class="sp-panel">
+                        <div class="sp-filters">
+                            <div class="sp-filter">
+                                <p:outputLabel for="status" value="#{m08['filter.status']}"/>
+                                <p:selectOneMenu id="status" value="#{paymentBean.statusFilter}">
+                                    <f:selectItem itemValue="" itemLabel="#{m08['filter.all']}"/>
+                                    <f:selectItem itemValue="SUCCEEDED" itemLabel="#{m08['status.SUCCEEDED']}"/>
+                                    <f:selectItem itemValue="FAILED" itemLabel="#{m08['status.FAILED']}"/>
+                                    <f:selectItem itemValue="PENDING" itemLabel="#{m08['status.PENDING']}"/>
+                                    <f:selectItem itemValue="REFUNDED" itemLabel="#{m08['status.REFUNDED']}"/>
+                                    <p:ajax update="payments"/>
+                                </p:selectOneMenu>
+                            </div>
+                        </div>
+                        <p:dataTable id="payments" var="py" value="#{paymentBean.payments}" styleClass="sp-table" reflow="true"
+                                     paginator="true" rows="10" paginatorPosition="bottom" paginatorAlwaysVisible="false"
+                                     sortBy="#{py.createdAt}" sortOrder="descending">
+                            <f:facet name="emptyMessage">
+                                <div class="sp-empty"><strong>#{m08['payments.empty']}</strong>#{m08['payments.empty.hint']}</div>
+                            </f:facet>
+                            <p:column headerText="#{m08['col.date']}" sortBy="#{py.createdAt}">
+                                <h:outputText value="#{py.createdAt}"><f:convertDateTime type="localDateTime" pattern="dd/MM/yyyy HH:mm"/></h:outputText>
+                            </p:column>
+                            <p:column headerText="#{m08['col.purpose']}">
+                                #{m08['purpose.'.concat(py.purpose)]}
+                                <span class="sp-cell-sub">
+                                    <h:outputText value="#{m08['col.reservation']} N° #{py.reservationId}" rendered="#{py.reservationId ne null}"/>
+                                    <h:outputText value=" · #{m08['type.REFUND']}" rendered="#{py.type eq 'REFUND'}"/>
+                                </span>
+                            </p:column>
+                            <p:column headerText="#{m08['col.card']}" priority="4">
+                                <h:outputText value="•••• #{py.cardLast4}" styleClass="sp-mono" rendered="#{not empty py.cardLast4}"/>
+                            </p:column>
+                            <p:column headerText="#{m08['col.amount']}" styleClass="sp-num" sortBy="#{py.amount}">
+                                <h:outputText value="#{py.type eq 'REFUND' ? '− ' : ''}"/>
+                                <h:outputText value="#{py.amount}"><f:convertNumber minFractionDigits="2" maxFractionDigits="2"/></h:outputText> DH
+                            </p:column>
+                            <p:column headerText="#{m08['col.status']}" sortBy="#{py.status}">
+                                <h:outputText styleClass="sp-badge #{py.status eq 'SUCCEEDED' ? 'is-green' : (py.status eq 'FAILED' ? 'is-red' : (py.status eq 'REFUNDED' ? 'is-blue' : 'is-amber'))}"
+                                              value="#{m08['status.'.concat(py.status)]}"/>
+                                <span class="sp-cell-sub" title="#{py.failureReason}">#{py.failureReason}</span>
+                            </p:column>
+                            <p:column headerText="#{m08['col.reference']}" priority="5">
+                                <span class="sp-mono">#{py.transactionRef}</span>
+                            </p:column>
+                        </p:dataTable>
+                    </div>
+                </p:tab>
+
+                <p:tab title="#{m08['tab.invoices']}">
+                    <div class="sp-panel">
+                        <p:dataTable var="inv" value="#{paymentBean.invoices}" styleClass="sp-table" reflow="true"
+                                     paginator="true" rows="10" paginatorPosition="bottom" paginatorAlwaysVisible="false"
+                                     sortBy="#{inv.issuedAt}" sortOrder="descending">
+                            <f:facet name="emptyMessage">
+                                <div class="sp-empty"><strong>#{m08['invoices.empty']}</strong>#{m08['invoices.empty.hint']}</div>
+                            </f:facet>
+                            <p:column headerText="#{m08['col.invoice']}" sortBy="#{inv.number}">
+                                <span class="sp-cell-main sp-mono">#{inv.number}</span>
+                            </p:column>
+                            <p:column headerText="#{m08['col.issuedAt']}" sortBy="#{inv.issuedAt}">
+                                <h:outputText value="#{inv.issuedAt}"><f:convertDateTime type="localDateTime" pattern="dd/MM/yyyy"/></h:outputText>
+                            </p:column>
+                            <p:column headerText="#{m08['col.detail']}" priority="3">
+                                <span class="sp-cell-sub">
+                                    #{m08['invoice.parking']} <h:outputText value="#{inv.parkingAmount}"><f:convertNumber minFractionDigits="2" maxFractionDigits="2"/></h:outputText>
+                                    · #{m08['invoice.discount']} −<h:outputText value="#{inv.discount}"><f:convertNumber minFractionDigits="2" maxFractionDigits="2"/></h:outputText>
+                                    · #{m08['invoice.penalty']} +<h:outputText value="#{inv.penalty}"><f:convertNumber minFractionDigits="2" maxFractionDigits="2"/></h:outputText>
+                                </span>
+                            </p:column>
+                            <p:column headerText="#{m08['col.total']}" styleClass="sp-num" sortBy="#{inv.total}">
+                                <b><h:outputText value="#{inv.total}"><f:convertNumber minFractionDigits="2" maxFractionDigits="2"/></h:outputText> DH</b>
+                            </p:column>
+                            <p:column headerText="#{m08['col.actions']}">
+                                <div class="sp-row-actions">
+                                    <p:commandButton value="PDF" icon="pi pi-download" styleClass="ui-button-outlined ui-button-sm"
+                                                     ajax="false" title="#{m08['action.download']}">
+                                        <p:fileDownload value="#{paymentBean.invoicePdf(inv)}"/>
+                                    </p:commandButton>
+                                </div>
+                            </p:column>
+                        </p:dataTable>
+                    </div>
+                </p:tab>
+
+                <p:tab title="#{m08['tab.subscription']}">
+                    <h:panelGroup layout="block" styleClass="sp-note" rendered="#{paymentBean.subscription ne null}">
+                        #{m08['subscription.active']} <b>#{paymentBean.subscription.plan}</b> ·
+                        #{m08['subscription.period']} #{paymentBean.subscription.startDate} → #{paymentBean.subscription.endDate} ·
+                        #{m08['subscription.discount']} <h:outputText value="#{paymentBean.subscription.discount}"><f:convertNumber type="percent"/></h:outputText>
+                    </h:panelGroup>
+                    <div class="m08-plans">
+                        <ui:repeat value="#{paymentBean.plans}" var="pl">
+                            <div class="m08-plan">
+                                <h3>#{pl.label}</h3>
+                                <p class="m08-plan-price">
+                                    <b><h:outputText value="#{pl.price}"><f:convertNumber minFractionDigits="2" maxFractionDigits="2"/></h:outputText> DH</b>
+                                    <span>/ #{pl.months} #{m08['plan.months']}</span>
+                                </p>
+                                <ul>
+                                    <li>#{m08['plan.discount']} <h:outputText value="#{pl.discount}"><f:convertNumber type="percent"/></h:outputText></li>
+                                    <li>#{m08['plan.allParkings']}</li>
+                                </ul>
+                                <p:commandButton value="#{m08['plan.subscribe']}" icon="pi pi-star" styleClass="ui-button-outlined"
+                                                 disabled="#{paymentBean.subscription ne null}"
+                                                 action="#{paymentBean.subscribe(pl)}" process="@this"
+                                                 update=":payableForm :historyForm :kpis :growl">
+                                    <p:confirm header="#{m08['confirm.title']}" message="#{m08['confirm.subscribe']}" icon="pi pi-star"/>
+                                </p:commandButton>
+                            </div>
+                        </ui:repeat>
+                    </div>
+                    <h:panelGroup layout="block" styleClass="sp-empty" rendered="#{empty paymentBean.plans}">
+                        #{m08['plan.none']}
+                    </h:panelGroup>
+                </p:tab>
+            </p:tabView>
+        </h:form>
+
+        <!-- Paiement simulé -->
+        <p:dialog widgetVar="payDialog" header="#{m08['pay.title']}" modal="true" responsive="true" width="500"
+                  styleClass="sp-dialog" closeOnEscape="true" onHide="M08.clearCard()">
+            <h:form id="payForm" a:autocomplete="off">
+                <ui:param name="it" value="#{paymentBean.toPay}"/>
+                <h:panelGroup layout="block" rendered="#{it ne null}">
+                    <div class="m08-pay-summary">
+                        <span>#{it.label}</span>
+                        <b><h:outputText value="#{it.amount}"><f:convertNumber minFractionDigits="2" maxFractionDigits="2"/></h:outputText> DH</b>
+                    </div>
+                    <p class="sp-note is-amber">#{m08['pay.simulated']}</p>
+                    <div class="sp-form">
+                        <div class="sp-field is-full">
+                            <p:outputLabel for="holder" value="#{m08['pay.holder']}" styleClass="sp-required"/>
+                            <p:inputText id="holder" value="#{paymentBean.cardHolder}" maxlength="80" required="true"
+                                         requiredMessage="#{m08['error.holder']}" a:autocomplete="off"/>
+                            <p:message for="holder"/>
+                        </div>
+                        <div class="sp-field is-full">
+                            <p:outputLabel for="card" value="#{m08['pay.card']}" styleClass="sp-required"/>
+                            <p:inputText id="card" value="#{paymentBean.cardNumber}" maxlength="19" required="true"
+                                         requiredMessage="#{m08['error.card']}" validatorMessage="#{m08['error.card.format']}"
+                                         styleClass="m08-card" a:inputmode="numeric" a:autocomplete="off"
+                                         a:placeholder="4242 4242 4242 4242">
+                                <f:validateRegex pattern="[0-9 ]{16,19}"/>
+                            </p:inputText>
+                            <span class="sp-help">#{m08['pay.card.help']}</span>
+                            <p:message for="card"/>
+                        </div>
+                        <div class="sp-field">
+                            <p:outputLabel for="expiry" value="#{m08['pay.expiry']}" styleClass="sp-required"/>
+                            <p:inputMask id="expiry" value="#{paymentBean.cardExpiry}" mask="99/99" required="true"
+                                         requiredMessage="#{m08['error.expiry']}" a:placeholder="MM/AA" a:autocomplete="off"/>
+                            <p:message for="expiry"/>
+                        </div>
+                    </div>
+                    <div class="sp-form-actions">
+                        <p:commandButton value="#{m08['action.cancel']}" type="button" styleClass="ui-button-secondary ui-button-outlined"
+                                         onclick="PF('payDialog').hide()"/>
+                        <p:commandButton id="payBtn" value="#{m08['pay.confirm']}" icon="pi pi-lock" action="#{paymentBean.pay}"
+                                         process="@form" update="@form :payableForm :historyForm :kpis :growl"
+                                         onstart="PF('payBlock').show()" oncomplete="PF('payBlock').hide(); if (args &amp;&amp; !args.validationFailed) PF('payDialog').hide()"/>
+                    </div>
+                </h:panelGroup>
+                <p:blockUI widgetVar="payBlock" block="payForm">
+                    <i class="pi pi-spin pi-spinner" aria-hidden="true"></i> #{m08['pay.processing']}
+                </p:blockUI>
+            </h:form>
+        </p:dialog>
+
+        <h:form>
+            <p:confirmDialog global="true" showEffect="fade" responsive="true" width="420">
+                <p:commandButton value="#{m08['action.cancel']}" type="button" styleClass="ui-confirmdialog-no ui-button-flat"/>
+                <p:commandButton value="#{m08['action.confirm']}" type="button" styleClass="ui-confirmdialog-yes"/>
+            </p:confirmDialog>
+        </h:form>
     </ui:define>
 </ui:composition>

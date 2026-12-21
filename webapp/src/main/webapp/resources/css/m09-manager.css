@@ -1,1 +1,35 @@
-/* Styles de M9 - Notifications */
+/* Styles de M9 - Notifications, partie gestionnaire (alertes). Utilise le kit .sp-* de m02.css */
+
+.m09m-live { display: inline-flex; align-items: center; gap: .45rem; padding: .3rem .75rem; border-radius: 999px; font-size: .82rem; font-weight: 600; background: var(--sp-green-bg); color: var(--sp-green); }
+.m09m-live-dot { width: .55rem; height: .55rem; border-radius: 50%; background: currentColor; animation: m09m-pulse 1.6s infinite; }
+@keyframes m09m-pulse { 0% { box-shadow: 0 0 0 0 rgba(27, 138, 75, .5); } 70% { box-shadow: 0 0 0 8px rgba(27, 138, 75, 0); } 100% { box-shadow: 0 0 0 0 rgba(27, 138, 75, 0); } }
+
+.m09m-feed { display: flex; flex-direction: column; }
+.m09m-alert { display: grid; grid-template-columns: auto 1fr auto; gap: .9rem; align-items: start; padding: .9rem 1.1rem; border-bottom: 1px solid #edf1f5; border-left: 4px solid var(--sp-grey); }
+.m09m-alert:last-child { border-bottom: 0; }
+.m09m-alert.is-CRITICAL { border-left-color: var(--sp-red); }
+.m09m-alert.is-WARNING { border-left-color: var(--sp-amber); }
+.m09m-alert.is-unread { background: #f8fbff; }
+.m09m-alert.is-read { opacity: .72; }
+.m09m-alert.is-read strong { font-weight: 500; }
+.m09m-alert.is-new { animation: m09m-new 2.5s ease; }
+@keyframes m09m-new { 0%, 30% { background: #fff6d6; } 100% { background: #f8fbff; } }
+
+.m09m-icon { display: inline-flex; align-items: center; justify-content: center; width: 2.3rem; height: 2.3rem; border-radius: 50%; background: var(--sp-grey-bg); color: var(--sp-grey); }
+.is-CRITICAL .m09m-icon { background: var(--sp-red-bg); color: var(--sp-red); }
+.is-WARNING .m09m-icon { background: var(--sp-amber-bg); color: var(--sp-amber); }
+.m09m-body header { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.m09m-body strong { color: var(--sp-navy); }
+.m09m-body p { margin: .2rem 0 .35rem; }
+.m09m-body footer { display: flex; flex-wrap: wrap; gap: .35rem .75rem; align-items: center; font-size: .8rem; color: var(--sp-muted); }
+.m09m-tag { padding: 0 .45rem; border-radius: 4px; background: var(--sp-pale); border: 1px solid #e3eaf1; }
+.m09m-actions { display: flex; gap: .2rem; }
+
+.m09m-switches { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .75rem; }
+.m09m-switch { display: flex; align-items: center; gap: .6rem; font-size: .92rem; cursor: pointer; }
+.m09m-browser { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; padding: .8rem 1rem; border-radius: 8px; background: var(--sp-pale); font-size: .9rem; }
+
+@media (max-width: 720px) {
+    .m09m-alert { grid-template-columns: auto 1fr; }
+    .m09m-actions { grid-column: 1 / -1; justify-content: flex-end; }
+}

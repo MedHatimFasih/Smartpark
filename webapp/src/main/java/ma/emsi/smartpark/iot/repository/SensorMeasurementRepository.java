@@ -26,6 +26,17 @@ public class SensorMeasurementRepository {
                 .getResultList();
     }
 
+    /** Vrai si cette mesure exacte (capteur, horodatage à la seconde, valeur) est déjà enregistrée : message en double. */
+    public boolean exists(long sensorId, LocalDateTime measuredAt, boolean occupied) {
+        return !em.createQuery("SELECT m.id FROM SensorMeasurement m WHERE m.sensor.id = :sensor"
+                        + " AND m.measuredAt = :at AND m.occupied = :occupied", Long.class)
+                .setParameter("sensor", sensorId)
+                .setParameter("at", measuredAt)
+                .setParameter("occupied", occupied)
+                .setMaxResults(1)
+                .getResultList().isEmpty();
+    }
+
     /** Valeurs « occupé » reçues depuis une date, dans l'ordre chronologique (détection des rebonds). */
     public List<Boolean> occupiedSince(long sensorId, LocalDateTime since) {
         return em.createQuery("SELECT m.occupied FROM SensorMeasurement m WHERE m.sensor.id = :sensor"

@@ -6,5 +6,8 @@ public enum RejectReason {
     INVALID_JSON,
     INVALID_TIMESTAMP,
     TOPIC_MISMATCH,
+    /** Même capteur, même horodatage, même valeur : message déjà reçu (QoS 1 = au moins une fois). */
+    DUPLICATE,
+    /** Message trop long, batterie hors 0..100, place désactivée. */
     OTHER
 }

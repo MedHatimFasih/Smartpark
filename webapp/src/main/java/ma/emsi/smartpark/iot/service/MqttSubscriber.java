@@ -21,22 +21,27 @@ import org.eclipse.paho.client.mqttv3.MqttMessage;
 import org.eclipse.paho.client.mqttv3.persist.MemoryPersistence;
 
 /**
- * Abonné MQTT (client Eclipse Paho) au topic smartpark/+/spots/+/status, QoS 1.
+ * Abonné MQTT (client Eclipse Paho), QoS 1, aux topics de MqttTopics : mesures smartpark/+/spots/+/status
+ * et disponibilité smartpark/sensors/+/availability (testament "offline" des capteurs).
  * Démarré avec l'application, sans la bloquer : si Mosquitto ne répond pas, nouvel essai chaque minute.
  * Chaque message est traité dans un thread géré par le serveur (Jakarta Concurrency), donc avec transactions.
+ * Session propre (cleanSession) : au redémarrage, les mesures envoyées pendant l'arrêt sont perdues, ce qui est voulu
+ * (une mesure de plus de 10 min serait refusée) ; les messages de disponibilité retenus sont, eux, renvoyés par le broker.
  */
 @Singleton
 @Startup
 public class MqttSubscriber implements MqttCallbackExtended {
 
     private static final Logger LOG = Logger.getLogger(MqttSubscriber.class.getName());
-    private static final int QOS = 1;
 
     @Inject
     private IotSettings settings;
 
     @Inject
     private MeasurementIngestionService ingestion;
+
+    @Inject
+    private SensorAvailabilityService availability;
 
     @Resource
     private ManagedExecutorService executor;
@@ -70,8 +75,9 @@ public class MqttSubscriber implements MqttCallbackExtended {
         }
         try {
             if (client == null) {
-                client = new MqttClient(settings.mqttUrl(), "smartpark-server-" + UUID.randomUUID().toString().substring(0, 8),
-                        new MemoryPersistence());
+                String clientId = settings.mqttClientId().isEmpty()
+                        ? "smartpark-server-" + UUID.randomUUID().toString().substring(0, 8) : settings.mqttClientId();
+                client = new MqttClient(settings.mqttUrl(), clientId, new MemoryPersistence());
                 client.setCallback(this);
             }
             MqttConnectOptions options = new MqttConnectOptions();
@@ -79,6 +85,10 @@ public class MqttSubscriber implements MqttCallbackExtended {
             options.setCleanSession(true);
             options.setConnectionTimeout(5);
             options.setKeepAliveInterval(30);
+            if (!settings.mqttUsername().isEmpty()) {
+                options.setUserName(settings.mqttUsername());
+                options.setPassword(settings.mqttPassword().toCharArray());
+            }
             client.connect(options);
         } catch (MqttException e) {
             LOG.log(Level.WARNING, "Connexion MQTT impossible à " + settings.mqttUrl() + " : " + e.getMessage()
@@ -89,8 +99,10 @@ public class MqttSubscriber implements MqttCallbackExtended {
     @Override
     public void connectComplete(boolean reconnect, String serverUri) {
         try {
-            client.subscribe(IotSettings.TOPIC_FILTER, QOS);
-            LOG.info(() -> (reconnect ? "Reconnecté" : "Connecté") + " à " + serverUri + ", abonné à " + IotSettings.TOPIC_FILTER);
+            client.subscribe(new String[] {MqttTopics.STATUS_FILTER, MqttTopics.AVAILABILITY_FILTER},
+                    new int[] {IotSettings.QOS, IotSettings.QOS});
+            LOG.info(() -> (reconnect ? "Reconnecté" : "Connecté") + " à " + serverUri + ", abonné à "
+                    + MqttTopics.STATUS_FILTER + " et " + MqttTopics.AVAILABILITY_FILTER);
         } catch (MqttException e) {
             LOG.log(Level.WARNING, "Abonnement MQTT impossible", e);
         }
@@ -98,10 +110,16 @@ public class MqttSubscriber implements MqttCallbackExtended {
 
     @Override
     public void messageArrived(String topic, MqttMessage message) {
-        String payload = new String(message.getPayload(), StandardCharsets.UTF_8);
+        byte[] bytes = message.getPayload();
+        // Message trop gros : seul le début est décodé (il sera rejeté, voir MeasurementIngestionService)
+        String payload = new String(bytes, 0, Math.min(bytes.length, IotSettings.MAX_PAYLOAD_BYTES + 1), StandardCharsets.UTF_8);
         executor.submit(() -> {
             try {
-                ingestion.ingest(topic, payload);
+                if (MqttTopics.availabilitySensor(topic).isPresent()) {
+                    availability.onAvailability(topic, payload);
+                } else {
+                    ingestion.ingest(topic, payload);
+                }
             } catch (RuntimeException e) {
                 LOG.log(Level.WARNING, "Message MQTT non traité sur " + topic, e);
             }

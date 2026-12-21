@@ -1,1 +1,77 @@
-/* Styles de M3 - Gestion des places */
+/* Styles de M3 - Gestion des places (plan en grille, incidents). Utilise le kit .sp-* de m02.css */
+
+:root {
+    --m03-libre: #1b8a4b;
+    --m03-reservee: #1d5fb8;
+    --m03-occupee: #b3261e;
+    --m03-indispo: #5f6b78;
+}
+
+/* ---------- Indicateur temps réel ---------- */
+.m03-live { display: inline-flex; align-items: center; gap: .45rem; padding: .3rem .75rem; border-radius: 999px; font-size: .82rem; font-weight: 600; background: var(--sp-grey-bg); color: var(--sp-grey); }
+.m03-live-dot { width: .55rem; height: .55rem; border-radius: 50%; background: currentColor; }
+.m03-live[data-state=on] { background: var(--sp-green-bg); color: var(--sp-green); }
+.m03-live[data-state=on] .m03-live-dot { animation: m03-pulse 1.6s infinite; }
+.m03-live[data-state=on] .m03-live-off, .m03-live[data-state=off] .m03-live-on { display: none; }
+@keyframes m03-pulse { 0% { box-shadow: 0 0 0 0 rgba(27, 138, 75, .5); } 70% { box-shadow: 0 0 0 8px rgba(27, 138, 75, 0); } 100% { box-shadow: 0 0 0 0 rgba(27, 138, 75, 0); } }
+
+/* ---------- Compteurs ---------- */
+.m03-counters { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; align-items: center; padding: .75rem 1.1rem; border-bottom: 1px solid #e8eef4; font-size: .9rem; }
+.m03-counter b { font-size: 1.15rem; margin-right: .2rem; font-variant-numeric: tabular-nums; }
+.m03-counter.is-LIBRE b { color: var(--m03-libre); }
+.m03-counter.is-RESERVEE b { color: var(--m03-reservee); }
+.m03-counter.is-OCCUPEE b { color: var(--m03-occupee); }
+.m03-counter.is-INDISPONIBLE b { color: var(--m03-indispo); }
+.m03-rate { margin-left: auto; color: var(--sp-muted); }
+.m03-rate b { color: var(--sp-navy); }
+
+/* ---------- Grille ---------- */
+.m03-zone + .m03-zone { margin-top: 1.4rem; }
+.m03-zone-title { display: flex; align-items: center; gap: .5rem; margin: 0 0 .7rem; font-size: .98rem; color: var(--sp-navy); }
+.m03-zone-title small { color: var(--sp-muted); font-weight: 400; }
+.m03-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: .55rem; }
+.m03-spot { position: relative; display: flex; flex-direction: column; justify-content: space-between; min-height: 78px; padding: .45rem .55rem; border-radius: 8px; border: 2px solid transparent; color: #fff; text-decoration: none; transition: transform .12s ease, box-shadow .12s ease, background-color .4s ease; box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
+.m03-spot:hover, .m03-spot:focus-visible { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(16, 32, 56, .18); outline: none; border-color: rgba(255, 255, 255, .75); }
+.m03-spot.is-LIBRE { background: var(--m03-libre); }
+.m03-spot.is-RESERVEE { background: var(--m03-reservee); }
+.m03-spot.is-OCCUPEE { background: var(--m03-occupee); }
+.m03-spot.is-INDISPONIBLE { background: repeating-linear-gradient(135deg, var(--m03-indispo), var(--m03-indispo) 8px, #6d7986 8px, #6d7986 16px); }
+.m03-spot.is-flash { animation: m03-flash 1.6s ease; }
+.m03-spot.is-static { display: inline-flex; width: 92px; pointer-events: none; }
+@keyframes m03-flash { 0%, 40% { box-shadow: 0 0 0 4px #ffd166; } 100% { box-shadow: 0 1px 2px rgba(0, 0, 0, .12); } }
+.m03-spot-number { font-weight: 700; font-size: 1rem; letter-spacing: .02em; }
+.m03-spot-cat { position: absolute; top: .4rem; right: .45rem; font-size: .68rem; font-weight: 700; padding: 0 .3rem; border-radius: 4px; background: rgba(255, 255, 255, .25); }
+.m03-spot-status { font-size: .72rem; opacity: .92; }
+
+.m03-legend { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; padding: .75rem 1.1rem; border-top: 1px solid #e8eef4; font-size: .82rem; }
+.m03-legend i { display: inline-block; width: .85rem; height: .85rem; border-radius: 3px; margin-right: .35rem; vertical-align: -2px; }
+.m03-legend i.is-LIBRE { background: var(--m03-libre); }
+.m03-legend i.is-RESERVEE { background: var(--m03-reservee); }
+.m03-legend i.is-OCCUPEE { background: var(--m03-occupee); }
+.m03-legend i.is-INDISPONIBLE { background: var(--m03-indispo); }
+
+/* ---------- Détail d'une place ---------- */
+.m03-detail-head { display: flex; gap: 1.25rem; align-items: flex-start; margin-bottom: 1rem; }
+.m03-maintenance { display: flex; flex-wrap: wrap; gap: .75rem; align-items: flex-end; padding: .9rem; background: var(--sp-pale); border-radius: 8px; margin-bottom: 1rem; }
+.m03-maintenance .sp-field { flex: 1 1 280px; }
+.m03-subtitle { font-size: .95rem; color: var(--sp-navy); margin: 1rem 0 .5rem; }
+.sp-badge.m03-badge-LIBRE { background: var(--sp-green-bg); color: var(--m03-libre); }
+.sp-badge.m03-badge-RESERVEE { background: var(--sp-blue-bg); color: var(--m03-reservee); }
+.sp-badge.m03-badge-OCCUPEE { background: var(--sp-red-bg); color: var(--m03-occupee); }
+.sp-badge.m03-badge-INDISPONIBLE { background: var(--sp-grey-bg); color: var(--m03-indispo); }
+
+/* ---------- Incidents ---------- */
+.m03-type { font-weight: 600; font-size: .85rem; }
+.m03-desc { max-width: 38ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.m03-timeline { list-style: none; margin: .5rem 0 0; padding: 0 0 0 1rem; border-left: 2px solid #dce5ee; }
+.m03-timeline li { position: relative; padding: 0 0 .8rem .6rem; font-size: .88rem; }
+.m03-timeline li::before { content: ""; position: absolute; left: -1.43rem; top: .35rem; width: .7rem; height: .7rem; border-radius: 50%; background: #fff; border: 2px solid var(--sp-teal); }
+.m03-timeline time { display: block; font-size: .78rem; color: var(--sp-muted); }
+.m03-incident-desc { white-space: pre-wrap; background: var(--sp-pale); padding: .7rem .9rem; border-radius: 8px; margin: .5rem 0 1rem; }
+
+@media (max-width: 720px) {
+    .m03-grid { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
+    .m03-spot { min-height: 66px; }
+    .m03-rate { margin-left: 0; width: 100%; }
+    .m03-detail-head { flex-direction: column; }
+}

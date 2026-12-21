@@ -1,13 +1,425 @@
 <ui:composition xmlns="http://www.w3.org/1999/xhtml"
-                xmlns:h="jakarta.faces.html" xmlns:ui="jakarta.faces.facelets" xmlns:f="jakarta.faces.core" xmlns:p="http://primefaces.org/ui"
+                xmlns:h="jakarta.faces.html" xmlns:ui="jakarta.faces.facelets" xmlns:f="jakarta.faces.core"
+                xmlns:p="http://primefaces.org/ui" xmlns:a="jakarta.faces.passthrough"
                 template="/WEB-INF/templates/layout.xhtml">
-    <ui:param name="pageTitle" value="Tarifs"/>
+    <!-- M6 - Règles tarifaires versionnées, jours fériés, simulateur de devis. Responsable : Idriss. Bean : pricingBean -->
+    <ui:param name="pageTitle" value="#{m06['pricing.title']}"/>
     <ui:define name="head">
+        <h:outputStylesheet library="css" name="m02.css"/>
         <h:outputStylesheet library="css" name="m06.css"/>
     </ui:define>
     <ui:define name="content">
-        <h1>Tarifs</h1>
-        <p class="todo"><strong>À développer</strong> · M6 · Idriss · Sprint 4</p>
-        <p>Règles tarifaires et jours fériés.</p>
+        <p:growl id="growl" showDetail="true" life="5000"/>
+
+        <div class="sp-header">
+            <div>
+                <h1>#{m06['pricing.title']}</h1>
+                <p>#{m06['pricing.subtitle']}</p>
+            </div>
+        </div>
+
+        <h:form id="scopeForm">
+            <div class="sp-panel">
+                <div class="sp-filters" style="border-radius: var(--sp-radius)">
+                    <div class="sp-filter is-wide">
+                        <p:outputLabel for="scope" value="#{m06['scope']}"/>
+                        <p:selectOneMenu id="scope" value="#{pricingBean.scopeParkingId}" filter="true" filterMatchMode="contains">
+                            <f:selectItem itemLabel="#{m06['scope.global']}" noSelectionOption="true"/>
+                            <f:selectItems value="#{pricingBean.parkings}" var="pk" itemValue="#{pk.id}" itemLabel="#{pk.name}"/>
+                            <p:ajax listener="#{pricingBean.changeScope}" update=":rulePanel :tabsForm"/>
+                        </p:selectOneMenu>
+                    </div>
+                    <p class="sp-help sp-muted m06-scope-help">#{m06['scope.help']}</p>
+                </div>
+            </div>
+        </h:form>
+
+        <!-- Règle en vigueur -->
+        <h:panelGroup id="rulePanel" layout="block">
+            <ui:param name="r" value="#{pricingBean.current}"/>
+            <div class="sp-panel">
+                <div class="sp-panel-head">
+                    <h2>#{m06['current.title']}
+                        <h:outputText value=" · v#{r.version}" rendered="#{r ne null}"/>
+                    </h2>
+                    <h:panelGroup rendered="#{r ne null}">
+                        <small>
+                            #{m06['current.since']}
+                            <h:outputText value="#{r.validFrom}"><f:convertDateTime type="localDateTime" pattern="dd/MM/yyyy HH:mm"/></h:outputText>
+                            <h:outputText value=" · #{r.label}" rendered="#{not empty r.label}"/>
+                        </small>
+                    </h:panelGroup>
+                    <h:form>
+                        <p:commandButton value="#{m06['version.new']}" icon="pi pi-plus" action="#{pricingBean.newVersion}"
+                                         process="@this" update=":versionForm" oncomplete="PF('versionDialog').show()"/>
+                    </h:form>
+                </div>
+                <h:panelGroup layout="block" styleClass="sp-empty" rendered="#{r eq null}">
+                    <strong>#{m06['current.none']}</strong>#{m06['current.none.hint']}
+                </h:panelGroup>
+                <h:panelGroup layout="block" styleClass="sp-panel-body" rendered="#{r ne null}">
+                    <div class="m06-rates">
+                        <div class="m06-rate is-STANDARD"><span>#{m06['cat.STANDARD']}</span>
+                            <b><h:outputText value="#{r.rateStandard}"><f:convertNumber minFractionDigits="2" maxFractionDigits="2"/></h:outputText></b><small>#{m06['unit.hour']}</small></div>
+                        <div class="m06-rate is-PMR"><span>#{m06['cat.PMR']}</span>
+                            <b><h:outputText value="#{r.ratePmr}"><f:convertNumber minFractionDigits="2" maxFractionDigits="2"/></h:outputText></b><small>#{m06['unit.hour']}</small></div>
+                        <div class="m06-rate is-ELECTRIQUE"><span>#{m06['cat.ELECTRIQUE']}</span>
+                            <b><h:outputText value="#{r.rateElectrique}"><f:convertNumber minFractionDigits="2" maxFractionDigits="2"/></h:outputText></b><small>#{m06['unit.hour']}</small></div>
+                        <div class="m06-rate is-MOTO"><span>#{m06['cat.MOTO']}</span>
+                            <b><h:outputText value="#{r.rateMoto}"><f:convertNumber minFractionDigits="2" maxFractionDigits="2"/></h:outputText></b><small>#{m06['unit.hour']}</small></div>
+                    </div>
+                    <div class="sp-grid-3 m06-coefs">
+                        <div>
+                            <h3>#{m06['coef.occupancy']}</h3>
+                            <ul class="m06-coef-list">
+                                <li><span>#{m06['occ.low']}</span><b>× #{r.coefOccupancyLow}</b></li>
+                                <li><span>#{m06['occ.normal']}</span><b>× #{r.coefOccupancyNormal}</b></li>
+                                <li><span>#{m06['occ.high']}</span><b>× #{r.coefOccupancyHigh}</b></li>
+                                <li><span>#{m06['occ.full']}</span><b>× #{r.coefOccupancyFull}</b></li>
+                            </ul>
+                        </div>
+                        <div>
+                            <h3>#{m06['coef.time']}</h3>
+                            <ul class="m06-coef-list">
+                                <li><span>#{m06['time.offPeak']}</span><b>× #{r.coefOffPeak}</b></li>
+                                <li><span>#{m06['time.peak']}</span><b>× #{r.coefPeak}</b></li>
+                                <li><span>#{m06['time.sunday']}</span><b>× #{r.coefSundayHoliday}</b></li>
+                            </ul>
+                        </div>
+                        <div>
+                            <h3>#{m06['coef.discounts']}</h3>
+                            <ul class="m06-coef-list">
+                                <li><span>#{m06['disc.subscriber']}</span><b><h:outputText value="#{r.discountSubscriber}"><f:convertNumber type="percent"/></h:outputText></b></li>
+                                <li><span>#{m06['disc.longStay']}</span><b><h:outputText value="#{r.discountLongStay}"><f:convertNumber type="percent"/></h:outputText></b></li>
+                                <li><span>#{m06['disc.max']}</span><b><h:outputText value="#{r.discountMax}"><f:convertNumber type="percent"/></h:outputText></b></li>
+                                <li><span>#{m06['pen.late']}</span><b>× #{r.latePenaltyFactor}</b></li>
+                                <li><span>#{m06['pen.noShow']}</span><b><h:outputText value="#{r.noShowPenalty}"><f:convertNumber minFractionDigits="2" maxFractionDigits="2"/></h:outputText> DH</b></li>
+                            </ul>
+                        </div>
+                    </div>
+                    <p class="sp-note m06-formula">#{m06['formula']}</p>
+                </h:panelGroup>
+            </div>
+        </h:panelGroup>
+
+        <h:form id="tabsForm">
+            <p:tabView styleClass="sp-tabs">
+                <!-- Historique des versions -->
+                <p:tab title="#{m06['tab.versions']}">
+                    <div class="sp-panel">
+                        <p:dataTable id="versions" var="v" value="#{pricingBean.versions}" styleClass="sp-table" reflow="true"
+                                     paginator="true" rows="10" paginatorPosition="bottom" paginatorAlwaysVisible="false"
+                                     emptyMessage="#{m06['versions.empty']}">
+                            <p:column headerText="#{m06['col.version']}" sortBy="#{v.version}">
+                                <span class="sp-cell-main">v#{v.version}</span>
+                                <span class="sp-cell-sub">#{v.label}</span>
+                            </p:column>
+                            <p:column headerText="#{m06['col.validity']}">
+                                <h:outputText value="#{v.validFrom}"><f:convertDateTime type="localDateTime" pattern="dd/MM/yyyy HH:mm"/></h:outputText>
+                                →
+                                <h:outputText value="#{v.validTo}" rendered="#{v.validTo ne null}"><f:convertDateTime type="localDateTime" pattern="dd/MM/yyyy HH:mm"/></h:outputText>
+                                <h:outputText value="#{m06['validity.open']}" rendered="#{v.validTo eq null}" styleClass="sp-muted"/>
+                            </p:column>
+                            <p:column headerText="#{m06['col.rates']}" priority="3">
+                                <span class="sp-mono">#{v.rateStandard} · #{v.ratePmr} · #{v.rateElectrique} · #{v.rateMoto}</span>
+                                <span class="sp-cell-sub">#{m06['col.rates.hint']}</span>
+                            </p:column>
+                            <p:column headerText="#{m06['col.state']}">
+                                <h:outputText styleClass="sp-badge #{v.id eq pricingBean.current.id ? 'is-green' : (v.validFrom gt pricingBean.now ? 'is-blue' : 'is-grey')}"
+                                              value="#{v.id eq pricingBean.current.id ? m06['state.current'] : (v.validFrom gt pricingBean.now ? m06['state.planned'] : m06['state.archived'])}"/>
+                            </p:column>
+                            <p:column headerText="#{m06['col.author']}" priority="4">
+                                #{v.createdBy.fullName}
+                                <span class="sp-cell-sub"><h:outputText value="#{v.createdAt}"><f:convertDateTime type="localDateTime" pattern="dd/MM/yyyy"/></h:outputText></span>
+                            </p:column>
+                            <p:column headerText="#{m06['col.actions']}">
+                                <div class="sp-row-actions">
+                                    <p:commandButton icon="pi pi-eye" styleClass="ui-button-flat" title="#{m06['action.view']}"
+                                                     action="#{pricingBean.view(v)}" process="@this"
+                                                     update=":viewForm" oncomplete="PF('viewDialog').show()"/>
+                                </div>
+                            </p:column>
+                        </p:dataTable>
+                    </div>
+                    <p class="sp-note is-amber">#{m06['versions.guarantee']}</p>
+                </p:tab>
+
+                <!-- Simulateur de devis -->
+                <p:tab title="#{m06['tab.simulator']}">
+                    <div class="sp-grid-2">
+                        <div class="sp-panel">
+                            <div class="sp-panel-head"><h2>#{m06['sim.title']}</h2></div>
+                            <div class="sp-panel-body">
+                                <div class="sp-form">
+                                    <div class="sp-field">
+                                        <p:outputLabel for="simCat" value="#{m06['sim.category']}"/>
+                                        <p:selectOneMenu id="simCat" value="#{pricingBean.simCategory}">
+                                            <f:selectItem itemValue="STANDARD" itemLabel="#{m06['cat.STANDARD']}"/>
+                                            <f:selectItem itemValue="PMR" itemLabel="#{m06['cat.PMR']}"/>
+                                            <f:selectItem itemValue="ELECTRIQUE" itemLabel="#{m06['cat.ELECTRIQUE']}"/>
+                                            <f:selectItem itemValue="MOTO" itemLabel="#{m06['cat.MOTO']}"/>
+                                        </p:selectOneMenu>
+                                    </div>
+                                    <div class="sp-field">
+                                        <p:outputLabel for="simOcc" value="#{m06['sim.occupancy']}"/>
+                                        <p:spinner id="simOcc" value="#{pricingBean.simOccupancy}" min="0" max="100" suffix=" %" required="true"
+                                                   requiredMessage="#{m06['error.sim.occupancy']}"/>
+                                    </div>
+                                    <div class="sp-field">
+                                        <p:outputLabel for="simStart" value="#{m06['sim.start']}" styleClass="sp-required"/>
+                                        <p:datePicker id="simStart" value="#{pricingBean.simStart}" showTime="true" pattern="dd/MM/yyyy"
+                                                      required="true" requiredMessage="#{m06['error.sim.start']}" locale="fr"/>
+                                        <p:message for="simStart"/>
+                                    </div>
+                                    <div class="sp-field">
+                                        <p:outputLabel for="simEnd" value="#{m06['sim.end']}" styleClass="sp-required"/>
+                                        <p:datePicker id="simEnd" value="#{pricingBean.simEnd}" showTime="true" pattern="dd/MM/yyyy"
+                                                      required="true" requiredMessage="#{m06['error.sim.end']}" locale="fr"/>
+                                        <p:message for="simEnd"/>
+                                    </div>
+                                    <div class="sp-field is-full">
+                                        <p:selectBooleanCheckbox id="simSub" value="#{pricingBean.simSubscriber}" itemLabel="#{m06['sim.subscriber']}"/>
+                                    </div>
+                                </div>
+                                <div class="sp-form-actions">
+                                    <p:commandButton value="#{m06['sim.run']}" icon="pi pi-calculator" action="#{pricingBean.simulate}"
+                                                     process="@this simCat simOcc simStart simEnd simSub" update="@this simCat simOcc simStart simEnd simResult :growl"/>
+                                </div>
+                            </div>
+                        </div>
+
+                        <h:panelGroup id="simResult" layout="block" styleClass="sp-panel">
+                            <ui:param name="sim" value="#{pricingBean.simulation}"/>
+                            <div class="sp-panel-head"><h2>#{m06['sim.result']}</h2></div>
+                            <h:panelGroup layout="block" styleClass="sp-empty" rendered="#{sim eq null}">
+                                <strong>#{m06['sim.empty']}</strong>#{m06['sim.empty.hint']}
+                            </h:panelGroup>
+                            <h:panelGroup layout="block" styleClass="sp-panel-body" rendered="#{sim ne null}">
+                                <table class="m06-breakdown">
+                                    <tbody>
+                                    <tr><th>#{m06['sim.base']}</th>
+                                        <td><h:outputText value="#{sim.baseRate}"><f:convertNumber minFractionDigits="2" maxFractionDigits="2"/></h:outputText> DH/h ×
+                                            <h:outputText value="#{sim.hours}"><f:convertNumber maxFractionDigits="2"/></h:outputText> h</td></tr>
+                                    <tr><th>#{m06['coef.occupancy']}</th><td>× #{sim.occupancyFactor}</td></tr>
+                                    <tr><th>#{m06['sim.hourFactor']}</th><td>× #{sim.hourFactor}</td></tr>
+                                    <tr><th>#{m06['sim.dayFactor']}</th><td>× #{sim.dayFactor}</td></tr>
+                                    <tr><th>#{m06['sim.discount']}</th>
+                                        <td>− <h:outputText value="#{sim.discountRate}"><f:convertNumber type="percent" maxFractionDigits="1"/></h:outputText></td></tr>
+                                    </tbody>
+                                    <tfoot>
+                                    <tr><th>#{m06['sim.total']}</th>
+                                        <td><h:outputText value="#{sim.total}"><f:convertNumber minFractionDigits="2" maxFractionDigits="2"/></h:outputText> DH</td></tr>
+                                    </tfoot>
+                                </table>
+                                <p class="sp-help sp-muted">#{m06['sim.note']}</p>
+                            </h:panelGroup>
+                        </h:panelGroup>
+                    </div>
+                </p:tab>
+
+                <!-- Jours fériés -->
+                <p:tab title="#{m06['tab.holidays']}">
+                    <div class="sp-panel">
+                        <h:panelGroup layout="block" styleClass="sp-filters" rendered="#{sessionBean.hasRole('ADMIN')}">
+                            <div class="sp-filter">
+                                <p:outputLabel for="hday" value="#{m06['holiday.day']}" styleClass="sp-required"/>
+                                <p:datePicker id="hday" value="#{pricingBean.holiday.day}" pattern="dd/MM/yyyy" locale="fr"
+                                              required="true" requiredMessage="#{m06['error.holiday.day']}"/>
+                            </div>
+                            <div class="sp-filter is-wide">
+                                <p:outputLabel for="hlabel" value="#{m06['holiday.label']}" styleClass="sp-required"/>
+                                <p:inputText id="hlabel" value="#{pricingBean.holiday.label}" maxlength="80" required="true"
+                                             requiredMessage="#{m06['error.holiday.label']}" a:placeholder="#{m06['holiday.placeholder']}"/>
+                            </div>
+                            <p:commandButton value="#{m06['holiday.add']}" icon="pi pi-plus" action="#{pricingBean.addHoliday}"
+                                             process="@this hday hlabel" update="@this hday hlabel holidays :growl"/>
+                        </h:panelGroup>
+                        <h:panelGroup layout="block" styleClass="sp-note" rendered="#{not sessionBean.hasRole('ADMIN')}">
+                            #{m06['holiday.adminOnly']}
+                        </h:panelGroup>
+                        <p:dataTable id="holidays" var="hd" value="#{pricingBean.holidays}" styleClass="sp-table" reflow="true"
+                                     paginator="true" rows="15" paginatorPosition="bottom" paginatorAlwaysVisible="false"
+                                     emptyMessage="#{m06['holiday.empty']}">
+                            <p:column headerText="#{m06['holiday.day']}" sortBy="#{hd.day}">
+                                <span class="sp-cell-main"><h:outputText value="#{hd.day}"><f:convertDateTime type="localDate" pattern="EEEE d MMMM yyyy" locale="fr"/></h:outputText></span>
+                            </p:column>
+                            <p:column headerText="#{m06['holiday.label']}">#{hd.label}</p:column>
+                            <p:column headerText="#{m06['col.actions']}" rendered="#{sessionBean.hasRole('ADMIN')}">
+                                <div class="sp-row-actions">
+                                    <p:commandButton icon="pi pi-trash" styleClass="ui-button-flat ui-button-danger" title="#{m06['action.delete']}"
+                                                     action="#{pricingBean.deleteHoliday(hd)}" process="@this" update=":tabsForm :growl">
+                                        <p:confirm header="#{m06['confirm.title']}" message="#{m06['confirm.holiday']}" icon="pi pi-exclamation-triangle"/>
+                                    </p:commandButton>
+                                </div>
+                            </p:column>
+                        </p:dataTable>
+                    </div>
+                    <p class="sp-help sp-muted">#{m06['holiday.sunday']}</p>
+                </p:tab>
+            </p:tabView>
+        </h:form>
+
+        <!-- Détail d'une version -->
+        <p:dialog widgetVar="viewDialog" header="#{m06['view.title']}" modal="true" responsive="true" width="640"
+                  styleClass="sp-dialog" closeOnEscape="true">
+            <h:form id="viewForm">
+                <ui:param name="v" value="#{pricingBean.selected}"/>
+                <h:panelGroup layout="block" rendered="#{v ne null}">
+                    <h3 class="m06-view-title">v#{v.version} <small>#{v.label}</small></h3>
+                    <dl class="sp-dl">
+                        <dt>#{m06['cat.STANDARD']}</dt><dd>#{v.rateStandard} #{m06['unit.hour']}</dd>
+                        <dt>#{m06['cat.PMR']}</dt><dd>#{v.ratePmr} #{m06['unit.hour']}</dd>
+                        <dt>#{m06['cat.ELECTRIQUE']}</dt><dd>#{v.rateElectrique} #{m06['unit.hour']}</dd>
+                        <dt>#{m06['cat.MOTO']}</dt><dd>#{v.rateMoto} #{m06['unit.hour']}</dd>
+                        <dt>#{m06['coef.occupancy']}</dt><dd>#{v.coefOccupancyLow} · #{v.coefOccupancyNormal} · #{v.coefOccupancyHigh} · #{v.coefOccupancyFull}</dd>
+                        <dt>#{m06['coef.time']}</dt><dd>#{m06['time.offPeak.short']} #{v.coefOffPeak} · #{m06['time.peak.short']} #{v.coefPeak} · #{m06['time.sunday.short']} #{v.coefSundayHoliday}</dd>
+                        <dt>#{m06['coef.discounts']}</dt><dd>#{v.discountSubscriber} · #{v.discountLongStay} (#{m06['disc.max.short']} #{v.discountMax})</dd>
+                        <dt>#{m06['coef.penalties']}</dt><dd>× #{v.latePenaltyFactor} · #{v.noShowPenalty} DH</dd>
+                    </dl>
+                </h:panelGroup>
+            </h:form>
+        </p:dialog>
+
+        <!-- Nouvelle version -->
+        <p:dialog widgetVar="versionDialog" header="#{m06['version.new']}" modal="true" responsive="true" width="900"
+                  styleClass="sp-dialog" closeOnEscape="true">
+            <h:form id="versionForm">
+                <p class="sp-note">#{m06['version.help']}</p>
+                <fieldset class="sp-fieldset">
+                    <legend>#{m06['version.general']}</legend>
+                    <div class="sp-form">
+                        <div class="sp-field">
+                            <p:outputLabel for="label" value="#{m06['version.label']}" styleClass="sp-required"/>
+                            <p:inputText id="label" value="#{pricingBean.draft.label}" maxlength="120" required="true"
+                                         requiredMessage="#{m06['error.label']}" a:placeholder="#{m06['version.label.placeholder']}"/>
+                            <p:message for="label"/>
+                        </div>
+                        <div class="sp-field">
+                            <p:outputLabel for="validFrom" value="#{m06['version.validFrom']}" styleClass="sp-required"/>
+                            <p:datePicker id="validFrom" value="#{pricingBean.draft.validFrom}" showTime="true" pattern="dd/MM/yyyy"
+                                          locale="fr" required="true" requiredMessage="#{m06['error.validFrom']}"/>
+                            <span class="sp-help">#{m06['version.validFrom.help']}</span>
+                            <p:message for="validFrom"/>
+                        </div>
+                    </div>
+                </fieldset>
+                <fieldset class="sp-fieldset">
+                    <legend>#{m06['version.rates']}</legend>
+                    <div class="sp-form m06-form-4">
+                        <ui:include src="/WEB-INF/includes/m06-decimal.xhtml">
+                            <ui:param name="fid" value="rateStandard"/><ui:param name="label" value="#{m06['cat.STANDARD']}"/>
+                            <ui:param name="bean" value="#{pricingBean.draft}"/><ui:param name="prop" value="rateStandard"/>
+                            <ui:param name="min" value="0.01"/><ui:param name="max" value="1000"/><ui:param name="suffix" value=" DH/h"/>
+                        </ui:include>
+                        <ui:include src="/WEB-INF/includes/m06-decimal.xhtml">
+                            <ui:param name="fid" value="ratePmr"/><ui:param name="label" value="#{m06['cat.PMR']}"/>
+                            <ui:param name="bean" value="#{pricingBean.draft}"/><ui:param name="prop" value="ratePmr"/>
+                            <ui:param name="min" value="0.01"/><ui:param name="max" value="1000"/><ui:param name="suffix" value=" DH/h"/>
+                        </ui:include>
+                        <ui:include src="/WEB-INF/includes/m06-decimal.xhtml">
+                            <ui:param name="fid" value="rateElectrique"/><ui:param name="label" value="#{m06['cat.ELECTRIQUE']}"/>
+                            <ui:param name="bean" value="#{pricingBean.draft}"/><ui:param name="prop" value="rateElectrique"/>
+                            <ui:param name="min" value="0.01"/><ui:param name="max" value="1000"/><ui:param name="suffix" value=" DH/h"/>
+                        </ui:include>
+                        <ui:include src="/WEB-INF/includes/m06-decimal.xhtml">
+                            <ui:param name="fid" value="rateMoto"/><ui:param name="label" value="#{m06['cat.MOTO']}"/>
+                            <ui:param name="bean" value="#{pricingBean.draft}"/><ui:param name="prop" value="rateMoto"/>
+                            <ui:param name="min" value="0.01"/><ui:param name="max" value="1000"/><ui:param name="suffix" value=" DH/h"/>
+                        </ui:include>
+                    </div>
+                </fieldset>
+                <fieldset class="sp-fieldset">
+                    <legend>#{m06['coef.occupancy']}</legend>
+                    <div class="sp-form m06-form-4">
+                        <ui:include src="/WEB-INF/includes/m06-decimal.xhtml">
+                            <ui:param name="fid" value="coefOccupancyLow"/><ui:param name="label" value="#{m06['occ.low']}"/>
+                            <ui:param name="bean" value="#{pricingBean.draft}"/><ui:param name="prop" value="coefOccupancyLow"/>
+                            <ui:param name="min" value="0.01"/><ui:param name="max" value="5"/><ui:param name="suffix" value=""/>
+                        </ui:include>
+                        <ui:include src="/WEB-INF/includes/m06-decimal.xhtml">
+                            <ui:param name="fid" value="coefOccupancyNormal"/><ui:param name="label" value="#{m06['occ.normal']}"/>
+                            <ui:param name="bean" value="#{pricingBean.draft}"/><ui:param name="prop" value="coefOccupancyNormal"/>
+                            <ui:param name="min" value="0.01"/><ui:param name="max" value="5"/><ui:param name="suffix" value=""/>
+                        </ui:include>
+                        <ui:include src="/WEB-INF/includes/m06-decimal.xhtml">
+                            <ui:param name="fid" value="coefOccupancyHigh"/><ui:param name="label" value="#{m06['occ.high']}"/>
+                            <ui:param name="bean" value="#{pricingBean.draft}"/><ui:param name="prop" value="coefOccupancyHigh"/>
+                            <ui:param name="min" value="0.01"/><ui:param name="max" value="5"/><ui:param name="suffix" value=""/>
+                        </ui:include>
+                        <ui:include src="/WEB-INF/includes/m06-decimal.xhtml">
+                            <ui:param name="fid" value="coefOccupancyFull"/><ui:param name="label" value="#{m06['occ.full']}"/>
+                            <ui:param name="bean" value="#{pricingBean.draft}"/><ui:param name="prop" value="coefOccupancyFull"/>
+                            <ui:param name="min" value="0.01"/><ui:param name="max" value="5"/><ui:param name="suffix" value=""/>
+                        </ui:include>
+                    </div>
+                </fieldset>
+                <fieldset class="sp-fieldset">
+                    <legend>#{m06['coef.time']}</legend>
+                    <div class="sp-form">
+                        <ui:include src="/WEB-INF/includes/m06-decimal.xhtml">
+                            <ui:param name="fid" value="coefOffPeak"/><ui:param name="label" value="#{m06['time.offPeak']}"/>
+                            <ui:param name="bean" value="#{pricingBean.draft}"/><ui:param name="prop" value="coefOffPeak"/>
+                            <ui:param name="min" value="0.01"/><ui:param name="max" value="5"/><ui:param name="suffix" value=""/>
+                        </ui:include>
+                        <ui:include src="/WEB-INF/includes/m06-decimal.xhtml">
+                            <ui:param name="fid" value="coefPeak"/><ui:param name="label" value="#{m06['time.peak']}"/>
+                            <ui:param name="bean" value="#{pricingBean.draft}"/><ui:param name="prop" value="coefPeak"/>
+                            <ui:param name="min" value="0.01"/><ui:param name="max" value="5"/><ui:param name="suffix" value=""/>
+                        </ui:include>
+                        <ui:include src="/WEB-INF/includes/m06-decimal.xhtml">
+                            <ui:param name="fid" value="coefSundayHoliday"/><ui:param name="label" value="#{m06['time.sunday']}"/>
+                            <ui:param name="bean" value="#{pricingBean.draft}"/><ui:param name="prop" value="coefSundayHoliday"/>
+                            <ui:param name="min" value="0.01"/><ui:param name="max" value="5"/><ui:param name="suffix" value=""/>
+                        </ui:include>
+                    </div>
+                </fieldset>
+                <fieldset class="sp-fieldset">
+                    <legend>#{m06['coef.discounts']} · #{m06['coef.penalties']}</legend>
+                    <div class="sp-form">
+                        <ui:include src="/WEB-INF/includes/m06-decimal.xhtml">
+                            <ui:param name="fid" value="discountSubscriber"/><ui:param name="label" value="#{m06['disc.subscriber.rate']}"/>
+                            <ui:param name="bean" value="#{pricingBean.draft}"/><ui:param name="prop" value="discountSubscriber"/>
+                            <ui:param name="min" value="0"/><ui:param name="max" value="1"/><ui:param name="suffix" value=""/>
+                        </ui:include>
+                        <ui:include src="/WEB-INF/includes/m06-decimal.xhtml">
+                            <ui:param name="fid" value="discountLongStay"/><ui:param name="label" value="#{m06['disc.longStay.rate']}"/>
+                            <ui:param name="bean" value="#{pricingBean.draft}"/><ui:param name="prop" value="discountLongStay"/>
+                            <ui:param name="min" value="0"/><ui:param name="max" value="1"/><ui:param name="suffix" value=""/>
+                        </ui:include>
+                        <ui:include src="/WEB-INF/includes/m06-decimal.xhtml">
+                            <ui:param name="fid" value="discountMax"/><ui:param name="label" value="#{m06['disc.max.rate']}"/>
+                            <ui:param name="bean" value="#{pricingBean.draft}"/><ui:param name="prop" value="discountMax"/>
+                            <ui:param name="min" value="0"/><ui:param name="max" value="1"/><ui:param name="suffix" value=""/>
+                        </ui:include>
+                        <ui:include src="/WEB-INF/includes/m06-decimal.xhtml">
+                            <ui:param name="fid" value="latePenaltyFactor"/><ui:param name="label" value="#{m06['pen.late']}"/>
+                            <ui:param name="bean" value="#{pricingBean.draft}"/><ui:param name="prop" value="latePenaltyFactor"/>
+                            <ui:param name="min" value="1"/><ui:param name="max" value="10"/><ui:param name="suffix" value=""/>
+                        </ui:include>
+                        <ui:include src="/WEB-INF/includes/m06-decimal.xhtml">
+                            <ui:param name="fid" value="noShowPenalty"/><ui:param name="label" value="#{m06['pen.noShow']}"/>
+                            <ui:param name="bean" value="#{pricingBean.draft}"/><ui:param name="prop" value="noShowPenalty"/>
+                            <ui:param name="min" value="0"/><ui:param name="max" value="1000"/><ui:param name="suffix" value=" DH"/>
+                        </ui:include>
+                    </div>
+                </fieldset>
+                <div class="sp-form-actions">
+                    <p:commandButton value="#{m06['action.cancel']}" type="button" styleClass="ui-button-secondary ui-button-outlined"
+                                     onclick="PF('versionDialog').hide()"/>
+                    <p:commandButton value="#{m06['version.save']}" icon="pi pi-check" action="#{pricingBean.saveVersion}"
+                                     process="@form" update="@form :rulePanel :tabsForm :growl"
+                                     oncomplete="if (args &amp;&amp; !args.validationFailed) PF('versionDialog').hide()">
+                        <p:confirm header="#{m06['confirm.title']}" message="#{m06['confirm.version']}" icon="pi pi-info-circle"/>
+                    </p:commandButton>
+                </div>
+            </h:form>
+        </p:dialog>
+
+        <h:form>
+            <p:confirmDialog global="true" showEffect="fade" responsive="true" width="440">
+                <p:commandButton value="#{m06['action.cancel']}" type="button" styleClass="ui-confirmdialog-no ui-button-flat"/>
+                <p:commandButton value="#{m06['action.confirm']}" type="button" styleClass="ui-confirmdialog-yes"/>
+            </p:confirmDialog>
+        </h:form>
     </ui:define>
 </ui:composition>

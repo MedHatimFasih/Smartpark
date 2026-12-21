@@ -43,6 +43,14 @@ public class Sensor extends BaseEntity {
     @Column(name = "last_seen_at")
     private LocalDateTime lastSeenAt;
 
+    /** Dernière occupation mesurée (null : aucune mesure). Ce n'est pas l'état officiel de la place (M3). */
+    @Column(name = "occupied")
+    private Boolean occupied;
+
+    /** Horodatage (UTC, capteur) de la mesure qui a donné occupied : une mesure plus ancienne arrivée en retard ne l'écrase pas. */
+    @Column(name = "last_measured_at")
+    private LocalDateTime lastMeasuredAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -69,8 +77,24 @@ public class Sensor extends BaseEntity {
         return wasOffline;
     }
 
-    public void markOffline() {
+    /** Renvoie vrai si le capteur était en ligne (il vient donc de passer hors ligne). */
+    public boolean markOffline() {
+        boolean wasOnline = status == SensorStatus.ONLINE;
         this.status = SensorStatus.OFFLINE;
+        return wasOnline;
+    }
+
+    /** Vrai si cette mesure est plus ancienne que la dernière appliquée (arrivée en retard). */
+    public boolean isOlderThanLastMeasure(LocalDateTime measuredAt) {
+        return lastMeasuredAt != null && measuredAt.isBefore(lastMeasuredAt);
+    }
+
+    /** Applique une mesure. Renvoie vrai si l'occupation vue par le capteur a changé (ou si c'est la première). */
+    public boolean observe(boolean occupied, LocalDateTime measuredAt) {
+        boolean changed = this.occupied == null || this.occupied != occupied;
+        this.occupied = occupied;
+        this.lastMeasuredAt = measuredAt;
+        return changed;
     }
 
     public void assignTo(Long spotId) {
@@ -95,6 +119,18 @@ public class Sensor extends BaseEntity {
 
     public LocalDateTime getLastSeenAt() {
         return lastSeenAt;
+    }
+
+    public Boolean getOccupied() {
+        return occupied;
+    }
+
+    public LocalDateTime getLastMeasuredAt() {
+        return lastMeasuredAt;
+    }
+
+    public boolean isOnline() {
+        return status == SensorStatus.ONLINE;
     }
 
     public LocalDateTime getCreatedAt() {
