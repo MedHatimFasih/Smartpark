@@ -1,6 +1,7 @@
 package ma.emsi.smartpark.iot.service;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.context.control.ActivateRequestContext;
 import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 import jakarta.json.Json;
@@ -78,6 +79,8 @@ public class MeasurementIngestionService {
         REJECTED
     }
 
+    /** Appelé hors requête web : UserContext (portée requête), lu en créant un incident, a besoin de ce contexte. */
+    @ActivateRequestContext
     public Outcome ingest(String topic, String payload) {
         if (payload != null && payload.getBytes(StandardCharsets.UTF_8).length > IotSettings.MAX_PAYLOAD_BYTES) {
             return reject(null, null, topic, payload, RejectReason.OTHER);

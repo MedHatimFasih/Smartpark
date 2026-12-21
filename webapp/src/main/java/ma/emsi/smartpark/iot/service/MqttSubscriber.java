@@ -6,6 +6,7 @@ import jakarta.annotation.Resource;
 import jakarta.ejb.Schedule;
 import jakarta.ejb.Singleton;
 import jakarta.ejb.Startup;
+import jakarta.enterprise.concurrent.ContextService;
 import jakarta.enterprise.concurrent.ManagedExecutorService;
 import jakarta.inject.Inject;
 import java.nio.charset.StandardCharsets;
@@ -46,7 +47,11 @@ public class MqttSubscriber implements MqttCallbackExtended {
     @Resource
     private ManagedExecutorService executor;
 
+    @Resource
+    private ContextService contexts;
+
     private MqttClient client;
+    private MqttCallbackExtended callback;
 
     @PostConstruct
     void start() {
@@ -54,6 +59,8 @@ public class MqttSubscriber implements MqttCallbackExtended {
             LOG.info("MQTT désactivé (smartpark.mqtt.enabled=false)");
             return;
         }
+        // Paho appelle depuis son propre thread : sans ce contexte, Payara crée les beans sans injecter leurs dépendances
+        callback = contexts.createContextualProxy(this, MqttCallbackExtended.class);
         executor.submit(this::connectQuietly);
     }
 
@@ -78,7 +85,7 @@ public class MqttSubscriber implements MqttCallbackExtended {
                 String clientId = settings.mqttClientId().isEmpty()
                         ? "smartpark-server-" + UUID.randomUUID().toString().substring(0, 8) : settings.mqttClientId();
                 client = new MqttClient(settings.mqttUrl(), clientId, new MemoryPersistence());
-                client.setCallback(this);
+                client.setCallback(callback);
             }
             MqttConnectOptions options = new MqttConnectOptions();
             options.setAutomaticReconnect(true);

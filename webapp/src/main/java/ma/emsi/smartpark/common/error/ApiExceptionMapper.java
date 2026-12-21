@@ -10,6 +10,7 @@ import jakarta.ws.rs.core.UriInfo;
 import jakarta.ws.rs.ext.ExceptionMapper;
 import jakarta.ws.rs.ext.Provider;
 import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -41,6 +42,9 @@ public class ApiExceptionMapper implements ExceptionMapper<Throwable> {
         if (cause == null && error instanceof ProcessingException) {
             // JSON illisible ou valeur inconnue (par exemple une catégorie qui n'existe pas)
             cause = new BusinessException(400, "INVALID_JSON", "Corps JSON invalide");
+        }
+        if (cause == null && hasCause(error, DateTimeParseException.class)) {
+            cause = new BusinessException(400, "VALIDATION_ERROR", "Date invalide : format attendu 2026-12-31");
         }
         if (cause instanceof BusinessException business) {
             status = business.getHttpStatus();
