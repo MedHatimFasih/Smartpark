@@ -78,6 +78,20 @@
                                 </p:selectOneMenu>
                             </div>
                             <div class="sp-filter">
+                                <p:outputLabel for="from" value="#{m09_manager['filter.from']}"/>
+                                <p:datePicker id="from" value="#{alertBean.from}" pattern="dd/MM/yyyy" showButtonBar="true">
+                                    <p:ajax event="dateSelect" update="feed :growl"/>
+                                    <p:ajax event="change" update="feed :growl"/>
+                                </p:datePicker>
+                            </div>
+                            <div class="sp-filter">
+                                <p:outputLabel for="to" value="#{m09_manager['filter.to']}"/>
+                                <p:datePicker id="to" value="#{alertBean.to}" pattern="dd/MM/yyyy" showButtonBar="true">
+                                    <p:ajax event="dateSelect" update="feed :growl"/>
+                                    <p:ajax event="change" update="feed :growl"/>
+                                </p:datePicker>
+                            </div>
+                            <div class="sp-filter">
                                 <p:outputLabel for="unread" value="#{m09_manager['filter.unreadOnly']}"/>
                                 <p:toggleSwitch id="unread" value="#{alertBean.unreadOnly}">
                                     <p:ajax update="feed"/>
@@ -129,8 +143,10 @@
                             </ui:repeat>
                         </h:panelGroup>
                     </div>
-                    <!-- Alertes en direct : nouvelles alertes toutes les 15 s, signal sonore et notification du navigateur -->
-                    <p:poll interval="15" process="@this" update="feed :kpis" oncomplete="M09M.checkNew()"/>
+                    <!-- Alertes en direct : le WebSocket appelle m09mRefresh ; p:poll sert de secours si la connexion est coupée -->
+                    <p:remoteCommand name="m09mRefresh" action="#{alertBean.refresh}" process="@this" update="feed :kpis"
+                                     oncomplete="M09M.checkNew()"/>
+                    <p:poll interval="60" process="@this" update="feed :kpis" oncomplete="M09M.checkNew()"/>
                 </h:form>
             </p:tab>
 
@@ -204,6 +220,7 @@
             document.addEventListener('DOMContentLoaded', function () {
                 M09M.init({ title: '#{m09_manager['browser.title']}', body: '#{m09_manager['browser.body']}',
                             granted: '#{m09_manager['settings.browser.granted']}', denied: '#{m09_manager['settings.browser.denied']}' });
+                M09M.connect('#{request.contextPath}');
             });
         </script>
     </ui:define>

@@ -3,12 +3,16 @@ package ma.emsi.smartpark.notification.manager.repository;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.TypedQuery;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import ma.emsi.smartpark.common.enums.NotificationType;
 import ma.emsi.smartpark.common.persistence.EntityManagers;
 import ma.emsi.smartpark.notification.manager.model.ManagerAlert;
+import ma.emsi.smartpark.notification.manager.service.dto.AlertFilter;
 
 /** Accès aux alertes des gestionnaires (lignes de notification avec un parking). */
 @ApplicationScoped
@@ -52,6 +56,41 @@ public class ManagerAlertRepository {
                 .setParameter("u", userId)
                 .setMaxResults(MAX_FEED)
                 .getResultList();
+    }
+
+    /** Fil filtré en base : MAX_FEED s'applique après les filtres, les anciennes alertes restent trouvables. */
+    public List<ManagerAlert> search(long userId, AlertFilter filter) {
+        StringBuilder jpql = new StringBuilder("SELECT a FROM ManagerAlert a WHERE a.userId = :u AND a.parkingId IS NOT NULL");
+        Map<String, Object> params = new HashMap<>();
+        params.put("u", userId);
+        if (filter.parkingId() != null) {
+            jpql.append(" AND a.parkingId = :parking");
+            params.put("parking", filter.parkingId());
+        }
+        if (filter.type() != null) {
+            jpql.append(" AND a.type = :type");
+            params.put("type", filter.type());
+        }
+        if (filter.severity() != null) {
+            jpql.append(" AND a.severity = :severity");
+            params.put("severity", filter.severity());
+        }
+        if (filter.read() != null) {
+            jpql.append(" AND a.read = :read");
+            params.put("read", filter.read());
+        }
+        if (filter.from() != null) {
+            jpql.append(" AND a.createdAt >= :from");
+            params.put("from", filter.from().atStartOfDay());
+        }
+        if (filter.to() != null) {
+            jpql.append(" AND a.createdAt < :to");
+            params.put("to", filter.to().plusDays(1).atStartOfDay());
+        }
+        TypedQuery<ManagerAlert> query = em.createQuery(
+                jpql.append(" ORDER BY a.createdAt DESC, a.id DESC").toString(), ManagerAlert.class);
+        params.forEach(query::setParameter);
+        return query.setMaxResults(MAX_FEED).getResultList();
     }
 
     public int markAllRead(long userId) {

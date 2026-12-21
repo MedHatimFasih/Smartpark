@@ -85,8 +85,7 @@ public class PaymentBean implements Serializable {
             } else {
                 FacesMessages.warn(result.message());
             }
-            toPay = null;
-            cardNumber = null;
+            selectToPay(null);
             reload();
         } catch (BusinessException e) {
             FacesMessages.error(e);

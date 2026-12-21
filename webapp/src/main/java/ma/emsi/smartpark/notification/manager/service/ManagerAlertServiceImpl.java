@@ -1,6 +1,7 @@
 package ma.emsi.smartpark.notification.manager.service;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import java.time.LocalDateTime;
@@ -18,9 +19,9 @@ import ma.emsi.smartpark.notification.manager.repository.ManagerAlertRepository;
 
 /**
  * Contrat ManagerAlertService (utilisé par M3, M4, M7 et la surveillance d'occupation).
- * Règles : type désactivé pour le parking → aucune alerte ; anti-rafale (cooldown) sur parking + type, sauf
- * gravité CRITICAL ; une ligne par gestionnaire du parking (à défaut, par administrateur).
- * Transaction REQUIRED : l'alerte est enregistrée avec l'incident qui la déclenche.
+ * Règles : type désactivé pour le parking → aucune alerte ; anti-rafale (cooldown) sur parking + type
+ * pour les alertes sans incident (occupation) ; chaque incident est alerté ; une ligne par gestionnaire du parking (à défaut, par administrateur).
+ * Les pages ouvertes sont prévenues par WebSocket après le commit (AlertsCreated).
  */
 @ApplicationScoped
 @Transactional
@@ -35,6 +36,9 @@ public class ManagerAlertServiceImpl implements ManagerAlertService {
     @Inject
     private ParkingStructureService structure;
 
+    @Inject
+    private Event<AlertsCreated> created;
+
     @Override
     public int alert(long parkingId, Long incidentId, NotificationType type, AlertSeverity severity, String title,
                      String message) {
@@ -46,7 +50,7 @@ public class ManagerAlertServiceImpl implements ManagerAlertService {
             return 0;
         }
         LocalDateTime now = EntityManagers.nowUtc();
-        if (severity != AlertSeverity.CRITICAL && setting.getCooldownMinutes() > 0
+        if (incidentId == null && setting.getCooldownMinutes() > 0
                 && alerts.existsSince(parkingId, type, now.minusMinutes(setting.getCooldownMinutes()))) {
             return 0;
         }
@@ -57,6 +61,9 @@ public class ManagerAlertServiceImpl implements ManagerAlertService {
         String text = message == null || message.isBlank() ? title : message;
         for (Long userId : recipients) {
             alerts.save(new ManagerAlert(userId, parkingId, incidentId, type, severity, title, text, now));
+        }
+        if (!recipients.isEmpty()) {
+            created.fire(new AlertsCreated(parkingId));
         }
         return recipients.size();
     }

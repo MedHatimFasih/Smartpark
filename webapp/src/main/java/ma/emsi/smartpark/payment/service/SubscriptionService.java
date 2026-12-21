@@ -14,6 +14,7 @@ import ma.emsi.smartpark.common.persistence.EntityManagers;
 import ma.emsi.smartpark.common.security.AccessGuard;
 import ma.emsi.smartpark.contract.dto.PaymentResult;
 import ma.emsi.smartpark.payment.model.Subscription;
+import ma.emsi.smartpark.payment.repository.BillingLookup;
 import ma.emsi.smartpark.payment.repository.SubscriptionRepository;
 
 /**
@@ -32,6 +33,9 @@ public class SubscriptionService {
 
     @Inject
     private SubscriptionRepository subscriptions;
+
+    @Inject
+    private BillingLookup lookup;
 
     @Inject
     private PaymentProcessor processor;
@@ -61,7 +65,8 @@ public class SubscriptionService {
         Plan plan = PLANS.stream().filter(p -> p.getCode().equalsIgnoreCase(planCode)).findFirst()
                 .orElseThrow(() -> new BusinessException(400, "VALIDATION_ERROR", "Formule d'abonnement inconnue"));
         LocalDate today = EntityManagers.nowUtc().toLocalDate();
-        if (subscriptions.findActive(userId, today).isPresent()) {
+        lookup.lockUser(userId);
+        if (subscriptions.findActiveForUpdate(userId, today).isPresent()) {
             throw BusinessException.conflict("ALREADY_SUBSCRIBED", "Vous avez déjà un abonnement actif");
         }
         Subscription subscription = subscriptions.save(new Subscription(userId, plan.getLabel(), today,

@@ -16,6 +16,7 @@ import ma.emsi.smartpark.payment.model.Invoice;
 import ma.emsi.smartpark.payment.model.Payment;
 import ma.emsi.smartpark.payment.model.PaymentPurpose;
 import ma.emsi.smartpark.payment.model.Subscription;
+import ma.emsi.smartpark.payment.repository.BillingLookup;
 import ma.emsi.smartpark.payment.repository.BillingLookup.ReservationInfo;
 import ma.emsi.smartpark.payment.repository.InvoiceRepository;
 import ma.emsi.smartpark.payment.repository.PaymentRepository;
@@ -35,6 +36,9 @@ public class PaymentProcessor {
     private PaymentRepository payments;
 
     @Inject
+    private BillingLookup lookup;
+
+    @Inject
     private InvoiceRepository invoices;
 
     @Inject
@@ -50,7 +54,9 @@ public class PaymentProcessor {
             throw new IllegalArgumentException("SUBSCRIPTION passe par chargeSubscription");
         }
         BigDecimal value = checkAmount(amount);
-        List<Payment> previous = payments.findCharges(reservation.id(), purpose);
+        // Double clic ou deux onglets : la seconde demande attend ici, puis voit le paiement de la première.
+        lookup.lockReservation(reservation.id());
+        List<Payment> previous = payments.findChargesForUpdate(reservation.id(), purpose);
         if (previous.stream().anyMatch(Payment::isRefundableCharge)) {
             throw BusinessException.conflict("ALREADY_PAID", "Ce paiement a déjà été réglé");
         }

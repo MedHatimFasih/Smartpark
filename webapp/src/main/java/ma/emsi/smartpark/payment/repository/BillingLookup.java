@@ -18,7 +18,8 @@ import ma.emsi.smartpark.common.api.UserRef;
 /**
  * Lectures en SQL natif, en lecture seule, des tables des autres modules (réservation de M5, place et parking de
  * M2/M3, utilisateur de M1) : la facturation a besoin du prix garanti, du propriétaire et du parking d'une
- * réservation, et aucune de leurs classes n'est utilisée. Aucune écriture.
+ * réservation, et aucune de leurs classes n'est utilisée. Aucune écriture :
+ * lockReservation et lockUser verrouillent seulement la ligne jusqu'à la fin de la transaction.
  */
 @ApplicationScoped
 public class BillingLookup {
@@ -41,6 +42,20 @@ public class BillingLookup {
                 .setParameter(1, reservationId)
                 .getResultList();
         return rows.stream().map(r -> toInfo((Object[]) r)).findFirst();
+    }
+
+    /** Verrou sur la réservation : un seul paiement à la fois. */
+    public void lockReservation(long reservationId) {
+        em.createNativeQuery("SELECT id FROM reservation WHERE id = ?1 FOR UPDATE")
+                .setParameter(1, reservationId)
+                .getResultList();
+    }
+
+    /** Verrou sur le conducteur : une seule souscription à la fois. */
+    public void lockUser(long userId) {
+        em.createNativeQuery("SELECT id FROM user WHERE id = ?1 FOR UPDATE")
+                .setParameter(1, userId)
+                .getResultList();
     }
 
     /** Réservations du conducteur, des plus récentes aux plus anciennes. */

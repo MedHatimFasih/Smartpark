@@ -53,12 +53,28 @@ public class PaymentRepository {
                 .getResultList();
     }
 
-    /** Total déjà remboursé sur un débit. */
+    /**
+     * Même liste, en lecture verrouillante : voit les paiements validés entre-temps par une autre transaction
+     * (une lecture simple garderait l'instantané REPEATABLE READ du début). Appeler BillingLookup.lockReservation avant.
+     */
+    public List<Payment> findChargesForUpdate(long reservationId, PaymentPurpose purpose) {
+        return em.createQuery("SELECT p FROM Payment p WHERE p.reservationId = :r AND p.purpose = :purpose"
+                        + " AND p.type = :charge ORDER BY p.attempt, p.id", Payment.class)
+                .setParameter("r", reservationId)
+                .setParameter("purpose", purpose)
+                .setParameter("charge", PaymentType.CHARGE)
+                .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+                .getResultList();
+    }
+
+    /** Total déjà remboursé sur un débit verrouillé (lecture verrouillante, pour la même raison). */
     public BigDecimal refundedTotal(long chargeId) {
-        BigDecimal sum = em.createQuery("SELECT SUM(p.amount) FROM Payment p WHERE p.parentPaymentId = :id", BigDecimal.class)
+        return em.createQuery("SELECT p FROM Payment p WHERE p.parentPaymentId = :id", Payment.class)
                 .setParameter("id", chargeId)
-                .getSingleResult();
-        return sum == null ? BigDecimal.ZERO : sum;
+                .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+                .getResultList().stream()
+                .map(Payment::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     /** Lignes d'un conducteur : celles de ses réservations et de ses abonnements. */

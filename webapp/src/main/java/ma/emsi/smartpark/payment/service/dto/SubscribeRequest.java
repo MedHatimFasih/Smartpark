@@ -7,4 +7,10 @@ import jakarta.validation.constraints.Pattern;
 public record SubscribeRequest(
         @NotBlank String plan,
         @Pattern(regexp = "[\\d\\s-]{13,23}", message = "Numéro de carte invalide") String cardNumber) {
+
+    /** Sans la carte : un record afficherait sinon le numéro complet dans un journal. */
+    @Override
+    public String toString() {
+        return "SubscribeRequest[plan=" + plan + ", carte masquée]";
+    }
 }

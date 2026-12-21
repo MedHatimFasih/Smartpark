@@ -14,8 +14,8 @@ import ma.emsi.smartpark.notification.manager.model.AlertSetting;
 import ma.emsi.smartpark.notification.manager.repository.AlertSettingRepository;
 
 /**
- * Alerte HIGH_OCCUPANCY quand le taux d'occupation d'un parking actif atteint son seuil (90 % par défaut).
- * CRITICAL à 100 %, WARNING sinon ; l'anti-rafale évite de répéter l'alerte à chaque passage.
+ * Alerte HIGH_OCCUPANCY quand le taux d'occupation d'un parking actif dépasse son seuil (> 90 % par défaut).
+ * L'anti-rafale évite de répéter l'alerte à chaque passage.
  */
 @ApplicationScoped
 public class OccupancyAlertService {
@@ -53,13 +53,12 @@ public class OccupancyAlertService {
             return 0;
         }
         AlertSetting setting = settings.effective(parkingId);
-        int percent = snapshot.rate().multiply(BigDecimal.valueOf(100)).intValue();
-        if (!setting.isNotifyHighOccupancy() || percent < setting.getOccupancyThreshold()) {
+        BigDecimal percent = snapshot.rate().movePointRight(2).stripTrailingZeros();
+        if (!setting.isNotifyHighOccupancy() || percent.compareTo(BigDecimal.valueOf(setting.getOccupancyThreshold())) <= 0) {
             return 0;
         }
-        AlertSeverity severity = snapshot.free() == 0 ? AlertSeverity.CRITICAL : AlertSeverity.WARNING;
-        return alerts.alert(parkingId, null, NotificationType.HIGH_OCCUPANCY, severity,
-                "Occupation élevée : " + percent + " %",
+        return alerts.alert(parkingId, null, NotificationType.HIGH_OCCUPANCY, AlertSeverity.WARNING,
+                "Occupation élevée : " + percent.toPlainString().replace('.', ',') + " %",
                 snapshot.free() + " place(s) libre(s) sur " + snapshot.capacity() + " (seuil " + setting.getOccupancyThreshold() + " %).");
     }
 }

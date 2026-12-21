@@ -13,6 +13,7 @@ import ma.emsi.smartpark.notification.manager.model.AlertSetting;
 import ma.emsi.smartpark.notification.manager.model.ManagerAlert;
 import ma.emsi.smartpark.notification.manager.repository.AlertSettingRepository;
 import ma.emsi.smartpark.notification.manager.repository.ManagerAlertRepository;
+import ma.emsi.smartpark.notification.manager.service.dto.AlertFilter;
 import ma.emsi.smartpark.notification.manager.service.dto.AlertSettingRequest;
 
 /**
@@ -40,6 +41,21 @@ public class AlertService {
     public List<ManagerAlert> feed() {
         guard.requireRole(RoleName.ADMIN, RoleName.MANAGER);
         return alerts.findForUser(guard.currentUserId()).stream()
+                .filter(a -> guard.canAccessParking(a.getParkingId()))
+                .toList();
+    }
+
+    /** Même fil, filtré : parking, type, gravité, lu / non lu, période. */
+    @Transactional(Transactional.TxType.SUPPORTS)
+    public List<ManagerAlert> search(AlertFilter filter) {
+        guard.requireRole(RoleName.ADMIN, RoleName.MANAGER);
+        if (filter.from() != null && filter.to() != null && filter.to().isBefore(filter.from())) {
+            throw new BusinessException(400, "VALIDATION_ERROR", "La date de fin précède la date de début");
+        }
+        if (filter.parkingId() != null) {
+            guard.requireParkingAccess(filter.parkingId());
+        }
+        return alerts.search(guard.currentUserId(), filter).stream()
                 .filter(a -> guard.canAccessParking(a.getParkingId()))
                 .toList();
     }

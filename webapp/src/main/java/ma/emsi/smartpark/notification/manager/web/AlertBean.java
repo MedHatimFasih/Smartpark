@@ -5,6 +5,7 @@ import jakarta.faces.view.ViewScoped;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
 import java.io.Serializable;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -19,10 +20,11 @@ import ma.emsi.smartpark.common.web.ParkingOptions;
 import ma.emsi.smartpark.notification.manager.model.AlertSetting;
 import ma.emsi.smartpark.notification.manager.model.ManagerAlert;
 import ma.emsi.smartpark.notification.manager.service.AlertService;
+import ma.emsi.smartpark.notification.manager.service.dto.AlertFilter;
 import ma.emsi.smartpark.notification.manager.service.dto.AlertSettingRequest;
 
 /**
- * Contrôleur de manager/alerts.xhtml : fil d'alertes (rafraîchi par p:poll toutes les 15 s) et réglages.
+ * Contrôleur de manager/alerts.xhtml : fil d'alertes (rafraîchi par WebSocket, p:poll en secours) et réglages.
  * Les filtres arrivent en Ajax sans action : ils sont appliqués à la lecture.
  */
 @Named
@@ -49,6 +51,12 @@ public class AlertBean implements Serializable {
 
     private List<AlertView> feed = List.of();
     private long loadedAt;
+
+    private LocalDate from;
+    private LocalDate to;
+    private List<AlertView> results = List.of();
+    private AlertFilter resultsFilter;
+    private long resultsLoadedAt;
 
     private Long settingParkingId;
     private SettingForm setting = new SettingForm();
@@ -80,15 +88,33 @@ public class AlertBean implements Serializable {
 
     private void invalidate() {
         loadedAt = 0;
+        resultsLoadedAt = 0;
     }
 
+    /** Appelée par la page quand le WebSocket annonce de nouvelles alertes. */
+    public void refresh() {
+        invalidate();
+    }
+
+    /** Fil filtré en base ; relu si un filtre change ou si les données ont plus de 5 s. */
     public List<AlertView> getAlerts() {
-        return feed().stream()
-                .filter(a -> parkingId == null || (a.getParking() != null && a.getParking().getId() == parkingId))
-                .filter(a -> severityFilter == null || severityFilter.isBlank() || a.getSeverity().name().equals(severityFilter))
-                .filter(a -> typeFilter == null || typeFilter.isBlank() || a.getType().name().equals(typeFilter))
-                .filter(a -> !unreadOnly || !a.isRead())
-                .toList();
+        AlertFilter filter = new AlertFilter(parkingId,
+                typeFilter == null || typeFilter.isBlank() ? null : NotificationType.valueOf(typeFilter),
+                severityFilter == null || severityFilter.isBlank() ? null : AlertSeverity.valueOf(severityFilter),
+                unreadOnly ? Boolean.FALSE : null, from, to);
+        long now = System.currentTimeMillis();
+        if (!filter.equals(resultsFilter) || now - resultsLoadedAt > REFRESH_MILLIS) {
+            resultsFilter = filter;
+            resultsLoadedAt = now;
+            try {
+                results = service.search(filter).stream()
+                        .map(a -> new AlertView(a, parkingById.get(a.getParkingId()))).toList();
+            } catch (BusinessException e) {
+                results = List.of();
+                FacesMessages.error(e);
+            }
+        }
+        return results;
     }
 
     public long getUnreadCount() {
@@ -172,6 +198,22 @@ public class AlertBean implements Serializable {
 
     public void setUnreadOnly(boolean unreadOnly) {
         this.unreadOnly = unreadOnly;
+    }
+
+    public LocalDate getFrom() {
+        return from;
+    }
+
+    public void setFrom(LocalDate from) {
+        this.from = from;
+    }
+
+    public LocalDate getTo() {
+        return to;
+    }
+
+    public void setTo(LocalDate to) {
+        this.to = to;
     }
 
     public Long getSettingParkingId() {

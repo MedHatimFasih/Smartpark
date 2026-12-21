@@ -2,6 +2,7 @@ package ma.emsi.smartpark.payment.repository;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
 import java.time.LocalDate;
 import java.util.List;
@@ -35,6 +36,17 @@ public class SubscriptionRepository {
                 .setParameter("active", SubscriptionStatus.ACTIVE)
                 .setParameter("day", day)
                 .setMaxResults(1)
+                .getResultList().stream().findFirst();
+    }
+
+    /** Même recherche en lecture verrouillante, à appeler après BillingLookup.lockUser (souscription). */
+    public Optional<Subscription> findActiveForUpdate(long userId, LocalDate day) {
+        return em.createQuery("SELECT s FROM Subscription s WHERE s.userId = :u AND s.status = :active"
+                        + " AND s.startDate <= :day AND s.endDate >= :day", Subscription.class)
+                .setParameter("u", userId)
+                .setParameter("active", SubscriptionStatus.ACTIVE)
+                .setParameter("day", day)
+                .setLockMode(LockModeType.PESSIMISTIC_WRITE)
                 .getResultList().stream().findFirst();
     }
 

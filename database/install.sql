@@ -13,6 +13,7 @@ SOURCE migrations/20261220_1740_m6_tarification.sql
 SOURCE migrations/20261220_1750_m8_paiement.sql
 SOURCE migrations/20261220_1800_m9_alertes_gestionnaire.sql
 SOURCE migrations/20261220_2310_m4_mqtt.sql
+SOURCE migrations/20261221_0400_m8_paiement_unique.sql
 
 -- Jeu d'essai
 SOURCE seed/01_jeu_essai.sql

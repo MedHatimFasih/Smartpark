@@ -59,5 +59,22 @@ var M09M = (function () {
         }
     }
 
-    return { init: init, checkNew: checkNew, askPermission: askPermission };
+    /** WebSocket : à chaque signal, la page recharge son fil ; reconnexion automatique, délai croissant. */
+    function connect(contextPath, retry) {
+        if (!('WebSocket' in window)) { return; }
+        var attempt = retry || 0;
+        var scheme = window.location.protocol === 'https:' ? 'wss://' : 'ws://';
+        var socket = new WebSocket(scheme + window.location.host + contextPath + '/ws/manager/alerts');
+        socket.onopen = function () {
+            if (attempt > 0 && window.m09mRefresh) { window.m09mRefresh(); }
+            attempt = 0;
+        };
+        socket.onmessage = function () { if (window.m09mRefresh) { window.m09mRefresh(); } };
+        socket.onclose = function () {
+            attempt = Math.min(attempt + 1, 6);
+            setTimeout(function () { connect(contextPath, attempt); }, 1000 * Math.pow(2, attempt));
+        };
+    }
+
+    return { init: init, connect: connect, checkNew: checkNew, askPermission: askPermission };
 })();
