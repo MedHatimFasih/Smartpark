@@ -3,11 +3,124 @@
                 template="/WEB-INF/templates/layout.xhtml">
     <ui:param name="pageTitle" value="Tableau de bord"/>
     <ui:define name="head">
+        <h:outputStylesheet library="css" name="m02.css"/>
         <h:outputStylesheet library="css" name="m10.css"/>
+        <h:outputScript library="js" name="m10.js" target="head"/>
     </ui:define>
     <ui:define name="content">
-        <h1>Tableau de bord</h1>
-        <p class="todo"><strong>À développer</strong> · M10 · Ahmed · Sprint 5</p>
-        <p>Occupation, revenus et réservations.</p>
+        <h:form id="dash">
+            <div class="sp-header">
+                <div>
+                    <h1>Tableau de bord</h1>
+                    <p id="live" role="status">Occupation : connexion en cours…</p>
+                </div>
+                <div class="sp-filter">
+                    <p:outputLabel for="@next" value="Parking"/>
+                    <p:selectOneMenu id="parking" value="#{dashboardBean.parkingId}">
+                        <f:selectItem itemLabel="Tous mes parkings" itemValue="#{null}"/>
+                        <f:selectItems value="#{dashboardBean.parkings}" var="pk" itemValue="#{pk.id}" itemLabel="#{pk.name}"/>
+                        <p:ajax listener="#{dashboardBean.load}" update="kpis charts compare"/>
+                    </p:selectOneMenu>
+                </div>
+            </div>
+
+            <h:panelGroup id="kpis" layout="block" styleClass="sp-kpis">
+                <ui:param name="o" value="#{dashboardBean.overview}"/>
+                <div class="sp-kpi">
+                    <span class="sp-kpi-label">Occupation</span>
+                    <span class="sp-kpi-value">#{o.occupancy().ratePercent()} %</span>
+                    <span class="sp-kpi-hint">#{o.occupancy().occupied()} occupées, #{o.occupancy().reserved()} réservées sur #{o.occupancy().capacity()}</span>
+                </div>
+                <div class="sp-kpi">
+                    <span class="sp-kpi-label">Places libres</span>
+                    <span class="sp-kpi-value">#{o.occupancy().free()}</span>
+                    <span class="sp-kpi-hint">#{o.occupancy().unavailable()} indisponibles</span>
+                </div>
+                <div class="sp-kpi">
+                    <span class="sp-kpi-label">Revenus du jour</span>
+                    <span class="sp-kpi-value"><h:outputText value="#{o.revenueToday()}"><f:convertNumber minFractionDigits="2" maxFractionDigits="2" locale="fr"/></h:outputText> DH</span>
+                    <span class="sp-kpi-hint">Remboursements déduits</span>
+                </div>
+                <div class="sp-kpi">
+                    <span class="sp-kpi-label">Revenus du mois</span>
+                    <span class="sp-kpi-value"><h:outputText value="#{o.revenueMonth()}"><f:convertNumber minFractionDigits="2" maxFractionDigits="2" locale="fr"/></h:outputText> DH</span>
+                    <h:panelGroup styleClass="sp-kpi-hint" rendered="#{not empty o.subscriptionsMonth()}">
+                        Abonnements à part : <h:outputText value="#{o.subscriptionsMonth()}"><f:convertNumber minFractionDigits="2" maxFractionDigits="2" locale="fr"/></h:outputText> DH
+                    </h:panelGroup>
+                </div>
+                <div class="sp-kpi">
+                    <span class="sp-kpi-label">Durée moyenne</span>
+                    <span class="sp-kpi-value">#{dashboardBean.duration(o.averageStayMinutes())}</span>
+                    <span class="sp-kpi-hint">Stationnements des 30 derniers jours</span>
+                </div>
+                <div class="sp-kpi">
+                    <span class="sp-kpi-label">Incidents ouverts</span>
+                    <span class="sp-kpi-value">#{o.incidents().open()}</span>
+                    <span class="sp-kpi-hint">#{o.incidents().inProgress()} en cours, #{o.incidents().closed()} clôturés en 30 jours</span>
+                </div>
+            </h:panelGroup>
+
+            <h:panelGroup id="charts" layout="block" styleClass="sp-grid-2">
+                <ui:repeat value="#{dashboardBean.charts}" var="c">
+                    <div class="sp-panel m10-chart">
+                        <div class="sp-panel-head"><h2>#{c.title}</h2><small>#{c.hint}</small></div>
+                        <div class="sp-panel-body">
+                            <h:panelGroup layout="block" styleClass="sp-empty" rendered="#{c.noData}">Aucune donnée sur cette période.</h:panelGroup>
+                            <h:panelGroup layout="block" rendered="#{not c.noData}">
+                                <p:chart value="#{c.json}" style="height:240px" ariaLabel="#{c.title}"/>
+                                <details>
+                                    <summary>Voir les chiffres</summary>
+                                    <table class="m10-table">
+                                        <ui:repeat value="#{c.bars}" var="b">
+                                            <tr><th scope="row">#{b.label}</th><td>#{b.value}</td></tr>
+                                        </ui:repeat>
+                                    </table>
+                                </details>
+                            </h:panelGroup>
+                        </div>
+                    </div>
+                </ui:repeat>
+            </h:panelGroup>
+
+            <h:panelGroup id="compare" layout="block" styleClass="sp-panel">
+                <div class="sp-panel-head"><h2>Comparaison des parkings</h2><small>Revenus du mois ; réservations et durée sur 30 jours</small></div>
+                <div class="m10-scroll">
+                    <table class="m10-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Parking</th><th scope="col">Occupation</th><th scope="col">Places libres</th>
+                                <th scope="col">Revenus (DH)</th><th scope="col">Réservations</th><th scope="col">Durée moyenne</th>
+                                <th scope="col">Incidents à traiter</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <ui:repeat value="#{dashboardBean.overview.parkings()}" var="row">
+                                <tr>
+                                    <th scope="row">#{row.name()}</th>
+                                    <td>
+                                        <span class="sp-meter">
+                                            <span class="sp-meter-track"><span class="sp-meter-fill m10-fill" style="width:#{row.occupancy().ratePercent()}%"></span></span>
+                                            <span class="sp-meter-text">#{row.occupancy().ratePercent()} %</span>
+                                        </span>
+                                    </td>
+                                    <td>#{row.occupancy().free()} / #{row.occupancy().capacity()}</td>
+                                    <td><h:outputText value="#{row.revenueMonth()}"><f:convertNumber minFractionDigits="2" maxFractionDigits="2" locale="fr"/></h:outputText></td>
+                                    <td>#{row.reservations()}</td>
+                                    <td>#{dashboardBean.duration(row.averageStayMinutes())}</td>
+                                    <td>#{row.openIncidents()}</td>
+                                </tr>
+                            </ui:repeat>
+                        </tbody>
+                    </table>
+                </div>
+            </h:panelGroup>
+
+            <!-- Place changée : relit l'occupation. Toutes les 60 s : relit tout (durée du cache), aussi si le WebSocket est coupé.
+                 Suspendu pendant la lecture d'un tableau de chiffres, qui se refermerait -->
+            <p:remoteCommand name="m10Refresh" action="#{dashboardBean.refresh}" process="@this" update="kpis compare" global="false"/>
+            <p:poll interval="60" listener="#{dashboardBean.load}" process="@this" update="kpis charts compare" global="false"
+                    onstart="return !document.querySelector('.m10-chart details[open]')"/>
+        </h:form>
+        <div id="m10Live" data-context="#{request.contextPath}" data-parkings="#{dashboardBean.parkingIds}"></div>
     </ui:define>
 </ui:composition>
