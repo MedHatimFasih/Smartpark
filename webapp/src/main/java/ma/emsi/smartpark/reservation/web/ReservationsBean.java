@@ -8,6 +8,7 @@ import jakarta.inject.Inject;
 import jakarta.inject.Named;
 import java.io.Serializable;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -21,7 +22,7 @@ import ma.emsi.smartpark.reservation.model.ReservationHistory;
 import ma.emsi.smartpark.reservation.repository.ReservationLookups.SpotLabel;
 import ma.emsi.smartpark.reservation.service.ReservationService;
 
-/** Page driver/reservations.xhtml : historique et annulation. */
+/** Page driver/reservations.xhtml : historique, annulation et prolongation. */
 @Named
 @ViewScoped
 public class ReservationsBean implements Serializable {
@@ -39,11 +40,14 @@ public class ReservationsBean implements Serializable {
         private final ReservationStatus status;
         private final BigDecimal price;
         private final boolean cancellable;
+        private final boolean extendable;
+        private final LocalDateTime endUtc;
+        private int extraMinutes = 60;
         private final List<String> history;
         private final String qrImage;
         private final String qrToken;
 
-        Row(Reservation r, SpotLabel spot, String plate, List<String> history, boolean cancellable, QrCode qr) {
+        Row(Reservation r, SpotLabel spot, String plate, List<String> history, boolean cancellable, boolean extendable, QrCode qr) {
             this.id = r.getId();
             this.start = ReservationService.local(r.getStartTime());
             this.end = ReservationService.local(r.getEndTime());
@@ -52,6 +56,8 @@ public class ReservationsBean implements Serializable {
             this.status = r.getStatus();
             this.price = ReservationService.price(r.getGuaranteedPrice());
             this.cancellable = cancellable;
+            this.extendable = extendable;
+            this.endUtc = r.getEndTime();
             this.history = history;
             this.qrImage = qr == null ? null : qr.image();
             this.qrToken = qr == null ? null : qr.token();
@@ -65,6 +71,9 @@ public class ReservationsBean implements Serializable {
         public ReservationStatus getStatus() { return status; }
         public BigDecimal getPrice() { return price; }
         public boolean isCancellable() { return cancellable; }
+        public boolean isExtendable() { return extendable; }
+        public int getExtraMinutes() { return extraMinutes; }
+        public void setExtraMinutes(int extraMinutes) { this.extraMinutes = extraMinutes; }
         public List<String> getHistory() { return history; }
         public String getQrImage() { return qrImage; }
         public String getQrToken() { return qrToken; }
@@ -106,7 +115,7 @@ public class ReservationsBean implements Serializable {
                 .collect(Collectors.groupingBy(ReservationHistory::getReservationId,
                         Collectors.mapping(ReservationsBean::describe, Collectors.toList())));
         rows = list.stream().map(r -> new Row(r, spots.get(r.getSpotId()), plates.get(r.getVehicleId()),
-                history.getOrDefault(r.getId(), List.of()), service.cancellable(r), service.qr(r).orElse(null))).toList();
+                history.getOrDefault(r.getId(), List.of()), service.cancellable(r), service.extendable(r), service.qr(r).orElse(null))).toList();
         Map<Long, BigDecimal> due = service.noShowPenalties(list);
         penalties = rows.stream().filter(r -> due.containsKey(r.getId()))
                 .map(r -> new Penalty(r.getId(), r.getPlace() + ", " + r.getStart(), ReservationService.price(due.get(r.getId())))).toList();
@@ -133,6 +142,20 @@ public class ReservationsBean implements Serializable {
         try {
             service.cancel(reservationId, null);
             faces.addMessage(null, new FacesMessage("Réservation annulée."));
+        } catch (BusinessException e) {
+            faces.addMessage(null, new FacesMessage(FacesMessage.SEVERITY_ERROR, e.getMessage(), null));
+        }
+        faces.getExternalContext().getFlash().setKeepMessages(true);
+        return "/driver/reservations?faces-redirect=true";
+    }
+
+    /** Nouvelle fin comptée depuis la fin affichée : un double envoi ne prolonge pas deux fois. */
+    public String extend(Row row) {
+        FacesContext faces = FacesContext.getCurrentInstance();
+        try {
+            Reservation r = service.extend(row.id, row.endUtc.plusMinutes(row.extraMinutes));
+            faces.addMessage(null, new FacesMessage("Réservation prolongée jusqu'au " + ReservationService.local(r.getEndTime())
+                    + ". Nouveau prix : " + ReservationService.price(r.getGuaranteedPrice()) + " DH."));
         } catch (BusinessException e) {
             faces.addMessage(null, new FacesMessage(FacesMessage.SEVERITY_ERROR, e.getMessage(), null));
         }

@@ -1,0 +1,79 @@
+<ui:composition xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:h="jakarta.faces.html" xmlns:ui="jakarta.faces.facelets" xmlns:f="jakarta.faces.core" xmlns:p="http://primefaces.org/ui"
+                xmlns:pt="jakarta.faces.passthrough"
+                template="/WEB-INF/templates/layout.xhtml">
+    <ui:param name="pageTitle" value="Réservations"/>
+    <ui:define name="head">
+        <h:outputStylesheet library="css" name="m02.css"/>
+    </ui:define>
+    <ui:define name="content">
+        <p:growl id="growl" showDetail="true" life="8000"/>
+        <div class="sp-header">
+            <div>
+                <h1>Réservations à venir</h1>
+                <p>Heures du Maroc. Annulez une réservation pour un motif de service : le conducteur est prévenu.</p>
+            </div>
+        </div>
+
+        <h:form id="listForm">
+            <div class="sp-panel">
+                <div class="sp-filters">
+                    <div class="sp-filter is-wide">
+                        <p:outputLabel for="search" value="Rechercher"/>
+                        <p:inputText id="search" value="#{managerReservationsBean.search}" pt:placeholder="Plaque, parking, place ou numéro">
+                            <p:ajax event="keyup" delay="350" listener="#{managerReservationsBean.filter}" update="table"/>
+                        </p:inputText>
+                    </div>
+                </div>
+                <p:dataTable id="table" var="r" value="#{managerReservationsBean.rows}" styleClass="sp-table" reflow="true"
+                             paginator="true" rows="15" paginatorPosition="bottom" paginatorAlwaysVisible="false">
+                    <f:facet name="emptyMessage">
+                        <div class="sp-empty"><strong>Aucune réservation à venir</strong></div>
+                    </f:facet>
+                    <p:column headerText="Créneau">
+                        <span class="sp-cell-main">#{r.start}</span>
+                        <span class="sp-cell-sub">au #{r.end}</span>
+                    </p:column>
+                    <p:column headerText="Place">
+                        <span class="sp-cell-main">#{r.parking}</span>
+                        <span class="sp-cell-sub">Place #{r.spot}</span>
+                    </p:column>
+                    <p:column headerText="Véhicule">
+                        <span class="sp-cell-main">#{r.plate}</span>
+                        <span class="sp-cell-sub">N° #{r.id} · #{r.price} DH</span>
+                    </p:column>
+                    <p:column headerText="Action" width="130">
+                        <p:commandButton id="open" value="Annuler" styleClass="ui-button-danger ui-button-outlined"
+                                         action="#{managerReservationsBean.select(r)}" process="@this"
+                                         update=":cancelForm" oncomplete="PF('cancelDialog').show()"/>
+                    </p:column>
+                </p:dataTable>
+            </div>
+        </h:form>
+
+        <p:dialog widgetVar="cancelDialog" header="Annuler la réservation" modal="true" responsive="true" width="500"
+                  styleClass="sp-dialog" closeOnEscape="true">
+            <h:form id="cancelForm">
+                <h:panelGroup layout="block" rendered="#{managerReservationsBean.selected ne null}">
+                    <p>N° #{managerReservationsBean.selected.id}, #{managerReservationsBean.selected.plate},
+                        le #{managerReservationsBean.selected.start}. L'annulation est définitive.</p>
+                    <div class="sp-form">
+                        <div class="sp-field is-full">
+                            <p:outputLabel for="reason" value="Motif, envoyé au conducteur" styleClass="sp-required"/>
+                            <p:inputTextarea id="reason" value="#{managerReservationsBean.reason}" rows="3" maxlength="255"
+                                             required="true" requiredMessage="Motif obligatoire"/>
+                            <p:message for="reason"/>
+                        </div>
+                    </div>
+                    <div class="sp-form-actions">
+                        <p:commandButton value="Retour" type="button" styleClass="ui-button-secondary ui-button-outlined"
+                                         onclick="PF('cancelDialog').hide()"/>
+                        <p:commandButton id="confirm" value="Annuler la réservation" styleClass="ui-button-danger"
+                                         action="#{managerReservationsBean.cancel}" process="@form" update="@form :listForm:table :growl"
+                                         oncomplete="if (args &amp;&amp; !args.validationFailed) PF('cancelDialog').hide()"/>
+                    </div>
+                </h:panelGroup>
+            </h:form>
+        </p:dialog>
+    </ui:define>
+</ui:composition>

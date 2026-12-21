@@ -324,7 +324,7 @@
           "403": {"$ref": "#/components/responses/Interdit"},
           "404": {"$ref": "#/components/responses/Introuvable"},
           "409": {
-            "description": "Conflit : PARKING_IN_USE",
+            "description": "Conflit : PARKING_IN_USE, PARKING_RESERVED",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
           }
         }
@@ -491,7 +491,7 @@
           "403": {"$ref": "#/components/responses/Interdit"},
           "404": {"$ref": "#/components/responses/Introuvable"},
           "409": {
-            "description": "Conflit : LAST_ZONE, SPOT_IN_USE",
+            "description": "Conflit : LAST_ZONE, SPOT_IN_USE, SPOT_RESERVED",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
           }
         }
@@ -610,7 +610,7 @@
           "403": {"$ref": "#/components/responses/Interdit"},
           "404": {"$ref": "#/components/responses/Introuvable"},
           "409": {
-            "description": "Conflit : SPOT_IN_USE, LAST_SPOT",
+            "description": "Conflit : SPOT_IN_USE, SPOT_RESERVED, LAST_SPOT",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
           }
         }
@@ -741,7 +741,7 @@
         "tags": ["M3 Places et incidents"],
         "summary": "Déclarer un incident",
         "operationId": "IncidentReport",
-        "description": "Rôle : administrateur, gestionnaire, agent.",
+        "description": "Rôle : agent.",
         "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/IncidentRequest"}}}},
         "responses": {
           "201": {"description": "Créé", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/IncidentResponse"}}}},
@@ -1043,7 +1043,7 @@
           "403": {"$ref": "#/components/responses/Interdit"},
           "404": {"$ref": "#/components/responses/Introuvable"},
           "409": {
-            "description": "Conflit : NO_PENALTY",
+            "description": "Conflit : NO_PENALTY, MAX_ATTEMPTS",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
           }
         }
@@ -1070,6 +1070,7 @@
           "200": {"description": "Succès", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/QuoteResponse"}}}},
           "400": {"$ref": "#/components/responses/Invalide"},
           "401": {"$ref": "#/components/responses/NonConnecte"},
+          "404": {"$ref": "#/components/responses/Introuvable"},
           "409": {
             "description": "Conflit : NO_PRICING_RULE",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
@@ -1224,7 +1225,7 @@
           "403": {"$ref": "#/components/responses/Interdit"},
           "404": {"$ref": "#/components/responses/Introuvable"},
           "409": {
-            "description": "Conflit : ALREADY_PAID, PAYMENT_IN_PROGRESS, RESERVATION_NOT_PAYABLE",
+            "description": "Conflit : ALREADY_PAID, PAYMENT_IN_PROGRESS, RESERVATION_NOT_PAYABLE, MAX_ATTEMPTS",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
           }
         }

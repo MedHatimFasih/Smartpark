@@ -246,6 +246,20 @@ public class ReservationService {
         };
     }
 
+    /** Réservations que l'administrateur ou le gestionnaire (ses parkings) peut annuler, la plus proche d'abord. */
+    public List<Reservation> confirmed() {
+        return switch (userContext.currentRole()) {
+            case ADMIN -> reservations.findConfirmed(null);
+            case MANAGER -> reservations.findConfirmed(lookups.spotsOfParkings(userContext.assignedParkingIds()));
+            default -> throw new BusinessException(403, "FORBIDDEN", "Accès refusé");
+        };
+    }
+
+    /** Le prix de cette réservation est déjà payé : après une annulation, le remboursement se fait dans « Paiements » (M8). */
+    public boolean paid(long reservationId) {
+        return !lookups.settled(List.of(reservationId)).isEmpty();
+    }
+
     public Reservation get(long reservationId) {
         Reservation reservation = reservations.findById(reservationId)
                 .orElseThrow(() -> BusinessException.notFound("Réservation introuvable"));
@@ -287,6 +301,10 @@ public class ReservationService {
                 && now().isBefore(reservation.getStartTime().minus(FREE_CANCEL_BEFORE));
     }
 
+    public boolean extendable(Reservation reservation) {
+        return reservation.getStatus() == ReservationStatus.CONFIRMEE || reservation.getStatus() == ReservationStatus.EN_COURS;
+    }
+
     // ---------- annulation, prolongation, expiration ----------
 
     /** Conducteur : la sienne, jusqu'à 15 min avant le début. Administrateur et gestionnaire (ses parkings) : à tout moment. */
@@ -311,6 +329,11 @@ public class ReservationService {
         }
         reservation.changeStatus(ReservationStatus.ANNULEE);
         reservations.addHistory(new ReservationHistory(reservation.getId(), ReservationStatus.ANNULEE, userContext.currentUserId(), text));
+        if (role != RoleName.DRIVER) {
+            notifications.notifyUser(reservation.getUserId(), NotificationType.RESERVATION_CONFIRMED, "Réservation annulée par le parking",
+                    "Votre réservation du " + local(reservation.getStartTime()) + " est annulée."
+                            + (text == null ? "" : " Motif : " + text + "."));
+        }
     }
 
     /** [S] Prolonger sa réservation si la place reste libre ; le nouveau prix vient du devis (M6). */
@@ -320,7 +343,7 @@ public class ReservationService {
         Reservation reservation = reservations.findByIdForUpdate(reservationId)
                 .filter(r -> r.getUserId() == userId)
                 .orElseThrow(() -> BusinessException.notFound("Réservation introuvable"));
-        if (reservation.getStatus() != ReservationStatus.CONFIRMEE && reservation.getStatus() != ReservationStatus.EN_COURS) {
+        if (!extendable(reservation)) {
             throw BusinessException.conflict("NOT_EXTENDABLE", "Seule une réservation confirmée ou en cours peut être prolongée");
         }
         if (newEnd == null || !newEnd.isAfter(reservation.getEndTime()) || !newEnd.isAfter(now())) {

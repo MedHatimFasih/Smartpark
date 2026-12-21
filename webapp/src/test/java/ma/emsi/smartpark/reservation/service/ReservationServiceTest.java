@@ -236,6 +236,19 @@ class ReservationServiceTest {
         when(userContext.assignedParkingIds()).thenReturn(Set.of(1L));
         service.cancel(9, "Travaux");  // gestionnaire : même à moins de 15 min
         assertEquals(ReservationStatus.ANNULEE, r.getStatus());
+        ArgumentCaptor<String> message = ArgumentCaptor.forClass(String.class);
+        verify(notifications).notifyUser(eq(r.getUserId()), any(), anyString(), message.capture());  // le conducteur est prévenu
+        assertTrue(message.getValue().contains("Travaux"));
+    }
+
+    @Test
+    void onlyManagementListsConfirmedReservations() {
+        assertEquals(403, assertThrows(BusinessException.class, () -> service.confirmed()).getHttpStatus());
+        when(userContext.currentRole()).thenReturn(RoleName.MANAGER);
+        when(userContext.assignedParkingIds()).thenReturn(Set.of(1L));
+        when(lookups.spotsOfParkings(Set.of(1L))).thenReturn(List.of(10L));
+        service.confirmed();
+        verify(repository).findConfirmed(List.of(10L));
     }
 
     @Test

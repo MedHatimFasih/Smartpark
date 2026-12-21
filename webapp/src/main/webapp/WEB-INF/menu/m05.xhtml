@@ -7,4 +7,6 @@
             rendered="#{sessionBean.hasRole('DRIVER')}"/>
     <h:link outcome="/driver/reservations" value="Mes réservations" styleClass="menu-link"
             rendered="#{sessionBean.hasRole('DRIVER')}"/>
+    <h:link outcome="/manager/reservations" value="Réservations" styleClass="menu-link"
+            rendered="#{sessionBean.hasRole('ADMIN') or sessionBean.hasRole('MANAGER')}"/>
 </ui:fragment>

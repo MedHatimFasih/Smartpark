@@ -1,6 +1,8 @@
 /* Styles de M5 - Réservation intelligente */
 .hint { color: #4a5563; font-size: .9rem; }
 .empty { display: block; color: #4a5563; margin-bottom: 1rem; }
+.extend { align-items: center; margin-bottom: .5rem; }
+.extend select { padding: .45rem; border: 1px solid var(--line); border-radius: 6px; }
 .button-link { display: inline-block; padding: .5rem 1rem; border-radius: 6px; background: var(--teal); color: #fff; text-decoration: none; }
 button.secondary, input.secondary { background: #fff; color: var(--teal); border: 1px solid var(--teal); }
 .card { border: 1px solid var(--line); border-radius: 8px; padding: 1rem; max-width: 640px; background: #fff; }

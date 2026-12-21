@@ -60,6 +60,17 @@ public class ReservationRepository {
                 .setParameter("spots", spotIds).setMaxResults(max).getResultList();
     }
 
+    /** Réservations confirmées, la plus proche d'abord ; spotIds null : tous les parkings. */
+    public List<Reservation> findConfirmed(Collection<Long> spotIds) {
+        if (spotIds != null && spotIds.isEmpty()) {
+            return List.of();
+        }
+        var query = em.createQuery("SELECT r FROM Reservation r WHERE r.status = :status "
+                + (spotIds == null ? "" : "AND r.spotId IN :spots ") + "ORDER BY r.startTime, r.id", Reservation.class)
+                .setParameter("status", ReservationStatus.CONFIRMEE);
+        return (spotIds == null ? query : query.setParameter("spots", spotIds)).getResultList();
+    }
+
     public List<ReservationHistory> history(Collection<Long> reservationIds) {
         if (reservationIds.isEmpty()) {
             return List.of();

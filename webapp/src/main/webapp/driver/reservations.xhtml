@@ -51,6 +51,17 @@
                                 <ui:repeat value="#{r.history}" var="h"><li>#{h}</li></ui:repeat>
                             </ul>
                         </details>
+                        <h:panelGroup layout="block" styleClass="actions extend" rendered="#{r.extendable}">
+                            <h:outputLabel for="extra" value="Prolonger de"/>
+                            <h:selectOneMenu id="extra" value="#{r.extraMinutes}">
+                                <f:selectItem itemValue="30" itemLabel="30 min"/>
+                                <f:selectItem itemValue="60" itemLabel="1 h"/>
+                                <f:selectItem itemValue="120" itemLabel="2 h"/>
+                                <f:selectItem itemValue="240" itemLabel="4 h"/>
+                            </h:selectOneMenu>
+                            <h:commandButton id="extend" value="Prolonger" styleClass="secondary" action="#{reservationsBean.extend(r)}"
+                                             onclick="return confirm('Prolonger cette réservation ? Le prix sera recalculé.')"/>
+                        </h:panelGroup>
                         <h:commandButton id="cancel" value="Annuler" styleClass="secondary" rendered="#{r.cancellable}"
                                          action="#{reservationsBean.cancel(r.id)}"
                                          onclick="return confirm('Annuler cette réservation ?')"/>

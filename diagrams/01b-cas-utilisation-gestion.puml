@@ -18,7 +18,10 @@ rectangle SmartPark {
   package "M3 Places" #E8F5E9 {
     usecase "Suivre les places en temps réel" as U60
     usecase "Mettre une place en maintenance" as U61
-    usecase "Déclarer et traiter un incident" as U63
+    usecase "Traiter un incident" as U63
+  }
+  package "M5 Réservation" #F3E5F5 {
+    usecase "Annuler une réservation\n(motif de service)" as U14
   }
   package "M6 Tarification" #FCE4EC {
     usecase "Gérer les tarifs de ses parkings" as U80
@@ -43,6 +46,7 @@ A --> U50
 A --> U81
 A -|> M
 M --> U51
+M --> U14
 M --> U60
 M --> U61
 M --> U63
