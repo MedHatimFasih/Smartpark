@@ -23,6 +23,14 @@ En ligne de commande, la même chose avec Maven : `mvn -pl webapp package cargo:
 Si vous modifiez le mot de passe MySQL, relancez : il est lu au moment de créer le WAR.
 Un mot de passe qui contient `&` ou `<` doit être écrit `&amp;` ou `&lt;` dans `local.properties`.
 
+## GitHub Actions
+
+À chaque push sur `main` et chaque Pull Request (`.github/workflows/ci.yml`) :
+
+1. **Compilation et tests JUnit**, puis recherche de mots de passe dans Git et de failles connues dans les bibliothèques (base OSV).
+2. **Déploiement sur Payara et tests de sécurité** : base MySQL neuve, application démarrée, puis `scripts/tests-securite.py`
+   (accès sans jeton, rôles, injection SQL, XSS, CSRF, force brute). Après un push, le WAR vérifié se télécharge en bas de la page de l'exécution.
+
 ## Comptes de test
 
 | E-mail | Rôle |
@@ -42,7 +50,7 @@ Mot de passe de tous ces comptes : `Test1234!` (développement seulement).
 | `iot-simulator/` | Simulateur de capteurs MQTT |
 | `database/` | `install.sql`, `migrations/`, `seed/` |
 | `config/` | Connexion MySQL de chaque PC |
-| `scripts/` | Installation sous Windows |
+| `scripts/` | Installation sous Windows ; tests de sécurité et contrôle des bibliothèques (Python) |
 | `infra/` | Configuration de Mosquitto |
 | `documentation/` | Cahier des charges, tâches, fiches des modules |
 | `diagrams/` | UML |
