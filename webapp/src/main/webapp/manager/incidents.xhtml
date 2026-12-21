@@ -16,10 +16,6 @@
                 <h1>#{m03['incidents.title']}</h1>
                 <p>#{m03['incidents.subtitle']}</p>
             </div>
-            <h:form styleClass="sp-actions">
-                <p:commandButton value="#{m03['incidents.report']}" icon="pi pi-flag" styleClass="ui-button-outlined"
-                                 process="@this" update=":reportForm" oncomplete="PF('reportDialog').show()"/>
-            </h:form>
         </div>
 
         <h:panelGroup id="kpis" layout="block" styleClass="sp-kpis">
@@ -202,51 +198,6 @@
                     <p:commandButton value="#{m03['action.close']}" icon="pi pi-check" styleClass="ui-button-success"
                                      action="#{incidentBean.close}" process="@form" update="@form :listForm:table :kpis :growl"
                                      oncomplete="if (args &amp;&amp; !args.validationFailed) PF('closeDialog').hide()"/>
-                </div>
-            </h:form>
-        </p:dialog>
-
-        <!-- Signalement manuel -->
-        <p:dialog widgetVar="reportDialog" header="#{m03['incidents.report']}" modal="true" responsive="true" width="560"
-                  styleClass="sp-dialog" closeOnEscape="true">
-            <h:form id="reportForm">
-                <div class="sp-form">
-                    <div class="sp-field">
-                        <p:outputLabel for="rparking" value="#{m03['col.parking']}" styleClass="sp-required"/>
-                        <p:selectOneMenu id="rparking" value="#{incidentBean.draft.parkingId}" required="true"
-                                         requiredMessage="#{m03['error.parking']}">
-                            <f:selectItem itemLabel="#{m03['filter.parking.choose']}" noSelectionOption="true"/>
-                            <f:selectItems value="#{incidentBean.parkings}" var="pk" itemValue="#{pk.id}" itemLabel="#{pk.name}"/>
-                        </p:selectOneMenu>
-                        <p:message for="rparking"/>
-                    </div>
-                    <div class="sp-field">
-                        <p:outputLabel for="rtype" value="#{m03['col.type']}" styleClass="sp-required"/>
-                        <p:selectOneMenu id="rtype" value="#{incidentBean.draft.type}" required="true">
-                            <f:selectItem itemValue="OTHER" itemLabel="#{m03['incident.type.OTHER']}"/>
-                            <f:selectItem itemValue="INCONSISTENCY" itemLabel="#{m03['incident.type.INCONSISTENCY']}"/>
-                            <f:selectItem itemValue="SENSOR_ANOMALY" itemLabel="#{m03['incident.type.SENSOR_ANOMALY']}"/>
-                            <f:selectItem itemValue="UNAUTHORIZED_ACCESS" itemLabel="#{m03['incident.type.UNAUTHORIZED_ACCESS']}"/>
-                        </p:selectOneMenu>
-                    </div>
-                    <div class="sp-field">
-                        <p:outputLabel for="rspot" value="#{m03['report.spot']}"/>
-                        <p:inputText id="rspot" value="#{incidentBean.draft.spotNumber}" maxlength="10" a:placeholder="B-012"/>
-                        <span class="sp-help">#{m03['report.spot.help']}</span>
-                    </div>
-                    <div class="sp-field is-full">
-                        <p:outputLabel for="rdesc" value="#{m03['report.description']}" styleClass="sp-required"/>
-                        <p:inputTextarea id="rdesc" value="#{incidentBean.draft.description}" rows="4" maxlength="500"
-                                         required="true" requiredMessage="#{m03['error.description']}"/>
-                        <p:message for="rdesc"/>
-                    </div>
-                </div>
-                <div class="sp-form-actions">
-                    <p:commandButton value="#{m03['action.cancel']}" type="button" styleClass="ui-button-secondary ui-button-outlined"
-                                     onclick="PF('reportDialog').hide()"/>
-                    <p:commandButton value="#{m03['report.submit']}" icon="pi pi-send" action="#{incidentBean.report}"
-                                     process="@form" update="@form :listForm:table :kpis :growl"
-                                     oncomplete="if (args &amp;&amp; !args.validationFailed) PF('reportDialog').hide()"/>
                 </div>
             </h:form>
         </p:dialog>

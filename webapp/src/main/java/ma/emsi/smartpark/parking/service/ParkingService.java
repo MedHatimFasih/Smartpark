@@ -14,6 +14,7 @@ import ma.emsi.smartpark.common.error.BusinessException;
 import ma.emsi.smartpark.common.persistence.EntityManagers;
 import ma.emsi.smartpark.common.security.AccessGuard;
 import ma.emsi.smartpark.common.validation.RequestValidator;
+import ma.emsi.smartpark.contract.ReservationQueryService;
 import ma.emsi.smartpark.contract.SpotQueryService;
 import ma.emsi.smartpark.contract.UserContext;
 import ma.emsi.smartpark.contract.dto.OccupancySnapshot;
@@ -53,6 +54,9 @@ public class ParkingService {
 
     @Inject
     private SpotQueryService spots;
+
+    @Inject
+    private ReservationQueryService reservations;
 
     /** Parkings visibles par l'utilisateur connecté, filtrés par texte et statut. */
     @Transactional(Transactional.TxType.SUPPORTS)
@@ -130,6 +134,9 @@ public class ParkingService {
         OccupancySnapshot capacity = capacity(id);
         if (capacity.reserved() + capacity.occupied() > 0) {
             throw BusinessException.conflict("PARKING_IN_USE", "Des places sont encore réservées ou occupées");
+        }
+        if (spots.findByParking(id, null).stream().anyMatch(s -> reservations.findActiveBySpot(s.id()).isPresent())) {
+            throw BusinessException.conflict("PARKING_RESERVED", "Des réservations à venir existent dans ce parking");
         }
         parking.markDeleted();
         parkings.flush();

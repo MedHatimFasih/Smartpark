@@ -26,7 +26,7 @@ import ma.emsi.smartpark.spot.service.dto.CloseIncidentRequest;
 import ma.emsi.smartpark.spot.service.dto.IncidentRequest;
 
 /**
- * Contrôleur de manager/incidents.xhtml : liste filtrée, prise en charge, clôture, déclaration.
+ * Contrôleur de manager/incidents.xhtml (liste filtrée, prise en charge, clôture) et de agent/incidents.xhtml (déclaration).
  * statusFilter : "" = ouverts et en cours (par défaut), "ALL" = tous, sinon un état.
  */
 @Named

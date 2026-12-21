@@ -14,6 +14,7 @@ import ma.emsi.smartpark.common.persistence.EntityManagers;
 import ma.emsi.smartpark.common.security.AccessGuard;
 import ma.emsi.smartpark.common.validation.RequestValidator;
 import ma.emsi.smartpark.contract.ParkingStructureService;
+import ma.emsi.smartpark.contract.ReservationQueryService;
 import ma.emsi.smartpark.contract.SpotCommandService;
 import ma.emsi.smartpark.spot.model.Spot;
 import ma.emsi.smartpark.spot.repository.SpotRepository;
@@ -33,6 +34,9 @@ public class SpotCommandServiceImpl implements SpotCommandService {
 
     @Inject
     private ParkingStructureService structure;
+
+    @Inject
+    private ReservationQueryService reservations;
 
     @Inject
     private AccessGuard guard;
@@ -118,9 +122,13 @@ public class SpotCommandServiceImpl implements SpotCommandService {
         return spots.findById(spotId).filter(Spot::isActive).orElseThrow(() -> BusinessException.notFound("Place introuvable"));
     }
 
-    private static void requireIdle(Spot spot) {
+    private void requireIdle(Spot spot) {
         if (spot.getStatus() == SpotStatus.RESERVEE || spot.getStatus() == SpotStatus.OCCUPEE) {
             throw BusinessException.conflict("SPOT_IN_USE", "La place " + spot.getNumber() + " est réservée ou occupée");
+        }
+        // Réservation à venir : la place est encore LIBRE, M5 seul le sait
+        if (reservations.findActiveBySpot(spot.getId()).isPresent()) {
+            throw BusinessException.conflict("SPOT_RESERVED", "La place " + spot.getNumber() + " a une réservation à venir");
         }
     }
 }

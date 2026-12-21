@@ -36,7 +36,7 @@
                             <f:selectItem itemLabel="#{m03['filter.parking.choose']}" noSelectionOption="true"/>
                             <f:selectItems value="#{spotMapBean.parkings}" var="pk" itemValue="#{pk.id}" itemLabel="#{pk.name}"/>
                             <p:ajax listener="#{spotMapBean.changeParking}" update="@form"
-                                    oncomplete="M03.connect(#{spotMapBean.parkingId eq null ? 'null' : spotMapBean.parkingId})"/>
+                                    oncomplete="M03.connect(document.getElementById('gridForm:parking_input').value || null)"/>
                         </p:selectOneMenu>
                     </div>
                     <div class="sp-filter">

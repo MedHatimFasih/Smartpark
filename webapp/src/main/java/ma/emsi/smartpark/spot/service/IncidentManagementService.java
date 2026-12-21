@@ -20,7 +20,7 @@ import ma.emsi.smartpark.spot.service.dto.CloseIncidentRequest;
 import ma.emsi.smartpark.spot.service.dto.IncidentRequest;
 
 /**
- * Suivi des incidents (M3) : déclaration par un agent ou un gestionnaire, prise en charge et clôture
+ * Suivi des incidents (M3) : déclaration par un agent, prise en charge et clôture
  * par l'administrateur ou le gestionnaire du parking.
  */
 @ApplicationScoped
@@ -70,10 +70,10 @@ public class IncidentManagementService {
         return incident;
     }
 
-    /** Déclaration par un agent, un gestionnaire ou l'administrateur, sur un parking de son périmètre. */
+    /** Déclaration réservée à l'agent, sur un parking de son périmètre (tableau des droits du cahier des charges). */
     public Incident report(IncidentRequest request) {
         validator.validate(request);
-        guard.requireRole(RoleName.ADMIN, RoleName.MANAGER, RoleName.AGENT);
+        guard.requireRole(RoleName.AGENT);
         guard.requireParkingAccess(request.parkingId());
         if (request.spotId() != null) {
             Spot spot = spots.findById(request.spotId()).orElseThrow(() -> BusinessException.notFound("Place introuvable"));

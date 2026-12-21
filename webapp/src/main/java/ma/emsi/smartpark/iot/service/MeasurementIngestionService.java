@@ -152,22 +152,23 @@ public class MeasurementIngestionService {
         }
         boolean changed = sensor.observe(occupied, measuredAt);
         sensors.flush();
-        detectAnomalies(sensor, spot.get(), occupied, measuredAt, changed);
+        detectAnomalies(sensor, spot.get(), occupied, measuredAt);
         if (changed || backOnline) {
             publish(sensor, spot.get());
         }
         return Outcome.ACCEPTED;
     }
 
-    private void detectAnomalies(Sensor sensor, SpotSummary spot, boolean occupied, LocalDateTime measuredAt, boolean changed) {
+    private void detectAnomalies(Sensor sensor, SpotSummary spot, boolean occupied, LocalDateTime measuredAt) {
         int flips = MqttMessageParser.countFlips(measurements.occupiedSince(sensor.getId(), measuredAt.minusMinutes(1)));
         if (flips > IotSettings.MAX_FLIPS_PER_MINUTE) {
             incidents.reportForSensor(spot.parkingId(), spot.id(), sensor.getId(), IncidentType.SENSOR_ANOMALY,
                     "Capteur " + sensor.getCode() + " : " + flips + " changements d'état en 1 minute (rebond)");
         }
-        // Seulement quand l'occupation change : un incident fermé par le gestionnaire n'est pas recréé toutes les 30 s
+        // À chaque mesure : l'état de la place peut changer sous un véhicule immobile (réservation expirée).
+        // M3 ne recrée pas un incident encore ouvert de même type sur la même place.
         OccupancyPolicy.Verdict verdict = OccupancyPolicy.evaluate(spot.status(), occupied);
-        if (changed && verdict != OccupancyPolicy.Verdict.CONSISTENT) {
+        if (verdict != OccupancyPolicy.Verdict.CONSISTENT) {
             incidents.reportForSensor(spot.parkingId(), spot.id(), sensor.getId(), IncidentType.INCONSISTENCY,
                     OccupancyPolicy.describe(verdict, spot.number(), sensor.getCode()));
         }
