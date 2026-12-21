@@ -7,4 +7,6 @@
             rendered="#{sessionBean.hasRole('ADMIN')}"/>
     <h:link outcome="/admin/audit" value="Journal d'audit" styleClass="menu-link"
             rendered="#{sessionBean.hasRole('ADMIN')}"/>
+    <h:outputLink value="#{request.contextPath}/api-docs.html" styleClass="menu-link"
+                  rendered="#{sessionBean.hasRole('ADMIN')}">Documentation API</h:outputLink>
 </ui:fragment>

@@ -1,0 +1,2469 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "API SmartPark",
+    "version": "1.0.0",
+    "description": "API REST de SmartPark. Dates en UTC, au format 2026-12-22T17:30:00. Montants en dirhams (DH).\n\n**Essayer :** ouvrir `POST /api/auth/login`, envoyer l'e-mail et le mot de passe d'un compte, copier `accessToken`, puis le coller dans le bouton **Authorize**."
+  },
+  "servers": [
+    {"url": "/smartpark"}
+  ],
+  "tags": [
+    {"name": "Santé"},
+    {"name": "M1 Authentification"},
+    {"name": "M2 Parkings"},
+    {"name": "M3 Places et incidents"},
+    {"name": "M4 Capteurs"},
+    {"name": "M5 Réservations"},
+    {"name": "M6 Tarifs"},
+    {"name": "M7 Entrées et sorties"},
+    {"name": "M8 Paiements"},
+    {"name": "M9 Notifications"},
+    {"name": "M10 Tableau de bord"}
+  ],
+  "security": [
+    {"jeton": []}
+  ],
+  "paths": {
+    "/api/health": {
+      "get": {
+        "tags": ["Santé"],
+        "summary": "État de l'application et de la base de données",
+        "operationId": "HealthHealth",
+        "security": [],
+        "responses": {
+          "200": {"description": "Succès", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Health"}}}},
+          "503": {
+            "description": "Base de données injoignable",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Health"}}}
+          }
+        }
+      }
+    },
+    "/api/auth/register": {
+      "post": {
+        "tags": ["M1 Authentification"],
+        "summary": "Créer un compte conducteur",
+        "operationId": "AuthRegister",
+        "security": [],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RegisterRequest"}}}},
+        "responses": {
+          "201": {"description": "Créé"},
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "409": {
+            "description": "Conflit : EMAIL_TAKEN",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+          }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "tags": ["M1 Authentification"],
+        "summary": "Se connecter : renvoie le jeton d'accès (15 min) et le jeton de renouvellement (7 jours)",
+        "operationId": "AuthLogin",
+        "security": [],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LoginRequest"}}}},
+        "responses": {
+          "200": {"description": "Succès", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Tokens"}}}},
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"}
+        }
+      }
+    },
+    "/api/auth/refresh": {
+      "post": {
+        "tags": ["M1 Authentification"],
+        "summary": "Renouveler le jeton d'accès",
+        "operationId": "AuthRefresh",
+        "security": [],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RefreshRequest"}}}},
+        "responses": {
+          "200": {"description": "Succès", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Tokens"}}}},
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"}
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": ["M1 Authentification"],
+        "summary": "Se déconnecter : révoque le jeton de renouvellement",
+        "operationId": "AuthLogout",
+        "security": [],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RefreshRequest"}}}},
+        "responses": {"204": {"description": "Fait, sans contenu"}, "400": {"$ref": "#/components/responses/Invalide"}}
+      }
+    },
+    "/api/auth/forgot": {
+      "post": {
+        "tags": ["M1 Authentification"],
+        "summary": "Demander un lien de réinitialisation du mot de passe",
+        "operationId": "AuthForgot",
+        "security": [],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ForgotRequest"}}}},
+        "responses": {
+          "202": {"description": "Demande acceptée (même réponse si le compte n'existe pas)"},
+          "400": {"$ref": "#/components/responses/Invalide"}
+        }
+      }
+    },
+    "/api/auth/reset": {
+      "post": {
+        "tags": ["M1 Authentification"],
+        "summary": "Choisir un nouveau mot de passe avec le jeton reçu",
+        "operationId": "AuthReset",
+        "security": [],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ResetRequest"}}}},
+        "responses": {"204": {"description": "Fait, sans contenu"}, "400": {"$ref": "#/components/responses/Invalide"}}
+      }
+    },
+    "/api/users/me": {
+      "get": {
+        "tags": ["M1 Authentification"],
+        "summary": "Lire son profil et ses véhicules",
+        "operationId": "UserMe",
+        "description": "Rôle : tout utilisateur connecté.",
+        "responses": {
+          "200": {"description": "Succès", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MeResponse"}}}},
+          "401": {"$ref": "#/components/responses/NonConnecte"}
+        }
+      },
+      "put": {
+        "tags": ["M1 Authentification"],
+        "summary": "Modifier son nom et son téléphone",
+        "operationId": "UserUpdate",
+        "description": "Rôle : tout utilisateur connecté.",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ProfileRequest"}}}},
+        "responses": {
+          "200": {"description": "Succès", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MeResponse"}}}},
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"}
+        }
+      }
+    },
+    "/api/users/me/vehicles": {
+      "post": {
+        "tags": ["M1 Authentification"],
+        "summary": "Ajouter un véhicule",
+        "operationId": "UserAddVehicle",
+        "description": "Rôle : conducteur.",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VehicleRequest"}}}},
+        "responses": {
+          "201": {"description": "Créé", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MeResponse"}}}},
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "409": {
+            "description": "Conflit : PLATE_TAKEN",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+          }
+        }
+      }
+    },
+    "/api/users/me/vehicles/{id}": {
+      "delete": {
+        "tags": ["M1 Authentification"],
+        "summary": "Supprimer un de ses véhicules",
+        "operationId": "UserRemoveVehicle",
+        "description": "Rôle : conducteur.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}}],
+        "responses": {
+          "204": {"description": "Fait, sans contenu"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "404": {"$ref": "#/components/responses/Introuvable"},
+          "409": {
+            "description": "Conflit : VEHICLE_IN_USE",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+          }
+        }
+      }
+    },
+    "/api/users": {
+      "get": {
+        "tags": ["M1 Authentification"],
+        "summary": "Lister les comptes",
+        "operationId": "UserList",
+        "description": "Rôle : administrateur.",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/UserDto"}}}}
+          },
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"}
+        }
+      },
+      "post": {
+        "tags": ["M1 Authentification"],
+        "summary": "Créer un gestionnaire ou un agent",
+        "operationId": "UserCreate",
+        "description": "Rôle : administrateur.",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StaffRequest"}}}},
+        "responses": {
+          "201": {"description": "Créé"},
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "409": {
+            "description": "Conflit : EMAIL_TAKEN",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+          }
+        }
+      }
+    },
+    "/api/parkings": {
+      "get": {
+        "tags": ["M2 Parkings"],
+        "summary": "Lister les parkings visibles par l'utilisateur, page par page",
+        "operationId": "ParkingList",
+        "description": "Rôle : tout utilisateur connecté.",
+        "parameters": [
+          {"name": "q", "in": "query", "required": false, "schema": {"type": "string"}},
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {"type": "string", "enum": ["ALL", "ACTIVE", "INACTIVE"], "default": "ALL"}
+          },
+          {"name": "page", "in": "query", "required": false, "schema": {"type": "integer", "format": "int32", "default": 0}},
+          {"name": "size", "in": "query", "required": false, "schema": {"type": "integer", "format": "int32", "default": 20}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PageParkingResponse"}}}
+          },
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"}
+        }
+      },
+      "post": {
+        "tags": ["M2 Parkings"],
+        "summary": "Créer un parking (inactif, avec une première zone A)",
+        "operationId": "ParkingCreate",
+        "description": "Rôle : administrateur.",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ParkingRequest"}}}},
+        "responses": {
+          "201": {"description": "Créé", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ParkingResponse"}}}},
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"}
+        }
+      }
+    },
+    "/api/parkings/nearby": {
+      "get": {
+        "tags": ["M2 Parkings"],
+        "summary": "Parkings ouverts proches d'une position (rayon en mètres)",
+        "operationId": "ParkingNearby",
+        "description": "Rôle : tout utilisateur connecté.",
+        "parameters": [
+          {"name": "lat", "in": "query", "required": true, "schema": {"type": "number"}},
+          {"name": "lon", "in": "query", "required": true, "schema": {"type": "number"}},
+          {"name": "radius", "in": "query", "required": false, "schema": {"type": "integer", "format": "int32", "default": 2000}},
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {"type": "string", "enum": ["STANDARD", "PMR", "ELECTRIQUE", "MOTO"]}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/ParkingSummary"}}}}
+          },
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"}
+        }
+      }
+    },
+    "/api/parkings/{id}": {
+      "get": {
+        "tags": ["M2 Parkings"],
+        "summary": "Lire un parking",
+        "operationId": "ParkingGet",
+        "description": "Rôle : tout utilisateur connecté.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}}],
+        "responses": {
+          "200": {"description": "Succès", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ParkingResponse"}}}},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "404": {"$ref": "#/components/responses/Introuvable"}
+        }
+      },
+      "put": {
+        "tags": ["M2 Parkings"],
+        "summary": "Modifier un parking",
+        "operationId": "ParkingUpdate",
+        "description": "Rôle : administrateur, gestionnaire.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ParkingRequest"}}}},
+        "responses": {
+          "200": {"description": "Succès", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ParkingResponse"}}}},
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "404": {"$ref": "#/components/responses/Introuvable"},
+          "409": {
+            "description": "Conflit : STALE_DATA",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+          }
+        }
+      },
+      "delete": {
+        "tags": ["M2 Parkings"],
+        "summary": "Supprimer un parking (suppression logique)",
+        "operationId": "ParkingDelete",
+        "description": "Rôle : administrateur.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}}],
+        "responses": {
+          "204": {"description": "Fait, sans contenu"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "404": {"$ref": "#/components/responses/Introuvable"},
+          "409": {
+            "description": "Conflit : PARKING_IN_USE",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+          }
+        }
+      }
+    },
+    "/api/parkings/{id}/active": {
+      "put": {
+        "tags": ["M2 Parkings"],
+        "summary": "Ouvrir ou fermer un parking",
+        "operationId": "ParkingSetActive",
+        "description": "Rôle : administrateur.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {"schema": {"type": "object", "required": ["active"], "properties": {"active": {"type": "boolean"}}}}
+          }
+        },
+        "responses": {
+          "200": {"description": "Succès", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ParkingResponse"}}}},
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "404": {"$ref": "#/components/responses/Introuvable"},
+          "409": {
+            "description": "Conflit : PARKING_EMPTY",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+          }
+        }
+      }
+    },
+    "/api/parkings/{id}/zones": {
+      "get": {
+        "tags": ["M2 Parkings"],
+        "summary": "Lister les zones d'un parking",
+        "operationId": "ParkingZones",
+        "description": "Rôle : tout utilisateur connecté.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}}],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/ZoneResponse"}}}}
+          },
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "404": {"$ref": "#/components/responses/Introuvable"}
+        }
+      },
+      "post": {
+        "tags": ["M2 Parkings"],
+        "summary": "Créer une zone",
+        "operationId": "ParkingCreateZone",
+        "description": "Rôle : administrateur, gestionnaire.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ZoneRequest"}}}},
+        "responses": {
+          "201": {"description": "Créé", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ZoneResponse"}}}},
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "404": {"$ref": "#/components/responses/Introuvable"},
+          "409": {
+            "description": "Conflit : ZONE_CODE_TAKEN",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+          }
+        }
+      }
+    },
+    "/api/parkings/{id}/staff": {
+      "get": {
+        "tags": ["M2 Parkings"],
+        "summary": "Lister le personnel d'un parking",
+        "operationId": "ParkingStaff",
+        "description": "Rôle : administrateur, gestionnaire, agent.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}}],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/StaffResponse"}}}}
+          },
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "404": {"$ref": "#/components/responses/Introuvable"}
+        }
+      },
+      "post": {
+        "tags": ["M2 Parkings"],
+        "summary": "Affecter un gestionnaire ou un agent à un parking",
+        "operationId": "ParkingAssign",
+        "description": "Rôle : administrateur.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ParkingStaffRequest"}}}},
+        "responses": {
+          "201": {"description": "Créé", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StaffResponse"}}}},
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "404": {"$ref": "#/components/responses/Introuvable"},
+          "409": {
+            "description": "Conflit : ALREADY_ASSIGNED",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+          }
+        }
+      }
+    },
+    "/api/parkings/{id}/staff/{userId}": {
+      "delete": {
+        "tags": ["M2 Parkings"],
+        "summary": "Retirer une affectation",
+        "operationId": "ParkingUnassign",
+        "description": "Rôle : administrateur.",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}},
+          {"name": "userId", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}}
+        ],
+        "responses": {
+          "204": {"description": "Fait, sans contenu"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "404": {"$ref": "#/components/responses/Introuvable"}
+        }
+      }
+    },
+    "/api/zones/{id}": {
+      "get": {
+        "tags": ["M2 Parkings"],
+        "summary": "Lire une zone",
+        "operationId": "ZoneGet",
+        "description": "Rôle : tout utilisateur connecté.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}}],
+        "responses": {
+          "200": {"description": "Succès", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ZoneResponse"}}}},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "404": {"$ref": "#/components/responses/Introuvable"}
+        }
+      },
+      "put": {
+        "tags": ["M2 Parkings"],
+        "summary": "Modifier une zone",
+        "operationId": "ZoneUpdate",
+        "description": "Rôle : administrateur, gestionnaire.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ZoneRequest"}}}},
+        "responses": {
+          "200": {"description": "Succès", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ZoneResponse"}}}},
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "404": {"$ref": "#/components/responses/Introuvable"},
+          "409": {
+            "description": "Conflit : ZONE_CODE_TAKEN, STALE_DATA",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+          }
+        }
+      },
+      "delete": {
+        "tags": ["M2 Parkings"],
+        "summary": "Supprimer une zone (suppression logique)",
+        "operationId": "ZoneDelete",
+        "description": "Rôle : administrateur, gestionnaire.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}}],
+        "responses": {
+          "204": {"description": "Fait, sans contenu"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "404": {"$ref": "#/components/responses/Introuvable"},
+          "409": {
+            "description": "Conflit : LAST_ZONE, SPOT_IN_USE",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+          }
+        }
+      }
+    },
+    "/api/spots": {
+      "get": {
+        "tags": ["M3 Places et incidents"],
+        "summary": "Lister les places d'un parking",
+        "operationId": "SpotList",
+        "description": "Rôle : administrateur, gestionnaire, agent.",
+        "parameters": [
+          {"name": "parkingId", "in": "query", "required": true, "schema": {"type": "integer", "format": "int64"}},
+          {"name": "zoneId", "in": "query", "required": false, "schema": {"type": "integer", "format": "int64"}},
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {"type": "string", "enum": ["LIBRE", "RESERVEE", "OCCUPEE", "INDISPONIBLE"]}
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {"type": "string", "enum": ["STANDARD", "PMR", "ELECTRIQUE", "MOTO"]}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/SpotResponse"}}}}
+          },
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"}
+        }
+      },
+      "post": {
+        "tags": ["M3 Places et incidents"],
+        "summary": "Créer une place (zoneId obligatoire)",
+        "operationId": "SpotCreate",
+        "description": "Rôle : administrateur, gestionnaire.",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SpotRequest"}}}},
+        "responses": {
+          "201": {"description": "Créé", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SpotResponse"}}}},
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "404": {"$ref": "#/components/responses/Introuvable"},
+          "409": {
+            "description": "Conflit : SPOT_NUMBER_TAKEN",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+          }
+        }
+      }
+    },
+    "/api/spots/availability": {
+      "get": {
+        "tags": ["M3 Places et incidents"],
+        "summary": "Places libres maintenant, par zone et catégorie",
+        "operationId": "SpotAvailability",
+        "description": "Rôle : tout utilisateur connecté.",
+        "parameters": [{"name": "parkingId", "in": "query", "required": true, "schema": {"type": "integer", "format": "int64"}}],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/Availability"}}}}
+          },
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"}
+        }
+      }
+    },
+    "/api/spots/{id}": {
+      "get": {
+        "tags": ["M3 Places et incidents"],
+        "summary": "Lire une place",
+        "operationId": "SpotGet",
+        "description": "Rôle : administrateur, gestionnaire, agent.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}}],
+        "responses": {
+          "200": {"description": "Succès", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SpotResponse"}}}},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "404": {"$ref": "#/components/responses/Introuvable"}
+        }
+      },
+      "put": {
+        "tags": ["M3 Places et incidents"],
+        "summary": "Modifier une place",
+        "operationId": "SpotUpdate",
+        "description": "Rôle : administrateur, gestionnaire.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SpotRequest"}}}},
+        "responses": {
+          "200": {"description": "Succès", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SpotResponse"}}}},
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "404": {"$ref": "#/components/responses/Introuvable"},
+          "409": {
+            "description": "Conflit : SPOT_NUMBER_TAKEN, STALE_DATA",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+          }
+        }
+      },
+      "delete": {
+        "tags": ["M3 Places et incidents"],
+        "summary": "Supprimer une place libre ou indisponible (suppression logique)",
+        "operationId": "SpotDelete",
+        "description": "Rôle : administrateur, gestionnaire.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}}],
+        "responses": {
+          "204": {"description": "Fait, sans contenu"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "404": {"$ref": "#/components/responses/Introuvable"},
+          "409": {
+            "description": "Conflit : SPOT_IN_USE, LAST_SPOT",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+          }
+        }
+      }
+    },
+    "/api/spots/generate": {
+      "post": {
+        "tags": ["M3 Places et incidents"],
+        "summary": "Créer plusieurs places d'un coup",
+        "operationId": "SpotGenerate",
+        "description": "Rôle : administrateur, gestionnaire.",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/GenerateSpotsRequest"}}}},
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {"schema": {"type": "object", "properties": {"created": {"type": "integer", "format": "int32"}}}}
+            }
+          },
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "409": {
+            "description": "Conflit : SPOT_NUMBER_TAKEN",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+          }
+        }
+      }
+    },
+    "/api/spots/{id}/maintenance": {
+      "post": {
+        "tags": ["M3 Places et incidents"],
+        "summary": "Mettre une place en maintenance (LIBRE vers INDISPONIBLE)",
+        "operationId": "SpotStartMaintenance",
+        "description": "Rôle : administrateur, gestionnaire.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReasonRequest"}}}},
+        "responses": {
+          "200": {"description": "Succès", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SpotResponse"}}}},
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "404": {"$ref": "#/components/responses/Introuvable"},
+          "409": {
+            "description": "Conflit : INVALID_TRANSITION",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+          }
+        }
+      }
+    },
+    "/api/spots/{id}/restore": {
+      "post": {
+        "tags": ["M3 Places et incidents"],
+        "summary": "Remettre une place en service (INDISPONIBLE vers LIBRE)",
+        "operationId": "SpotEndMaintenance",
+        "description": "Rôle : administrateur, gestionnaire.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReasonRequest"}}}},
+        "responses": {
+          "200": {"description": "Succès", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SpotResponse"}}}},
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "404": {"$ref": "#/components/responses/Introuvable"},
+          "409": {
+            "description": "Conflit : INVALID_TRANSITION",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+          }
+        }
+      }
+    },
+    "/api/spots/{id}/history": {
+      "get": {
+        "tags": ["M3 Places et incidents"],
+        "summary": "Historique des états d'une place",
+        "operationId": "SpotHistory",
+        "description": "Rôle : administrateur, gestionnaire, agent.",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}},
+          {"name": "max", "in": "query", "required": false, "schema": {"type": "integer", "format": "int32", "default": 50}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/HistoryResponse"}}}}
+          },
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "404": {"$ref": "#/components/responses/Introuvable"}
+        }
+      }
+    },
+    "/api/incidents": {
+      "get": {
+        "tags": ["M3 Places et incidents"],
+        "summary": "Lister les incidents, avec filtres",
+        "operationId": "IncidentList",
+        "description": "Rôle : administrateur, gestionnaire, agent.",
+        "parameters": [
+          {"name": "parkingId", "in": "query", "required": false, "schema": {"type": "integer", "format": "int64"}},
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {"type": "string", "enum": ["OPEN", "IN_PROGRESS", "CLOSED"]}
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {"type": "string", "enum": ["SENSOR_OFFLINE", "INCONSISTENCY", "UNAUTHORIZED_ACCESS", "SENSOR_ANOMALY", "OTHER"]}
+          },
+          {"name": "q", "in": "query", "required": false, "schema": {"type": "string"}},
+          {"name": "max", "in": "query", "required": false, "schema": {"type": "integer", "format": "int32", "default": 100}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/IncidentResponse"}}}}
+          },
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"}
+        }
+      },
+      "post": {
+        "tags": ["M3 Places et incidents"],
+        "summary": "Déclarer un incident",
+        "operationId": "IncidentReport",
+        "description": "Rôle : administrateur, gestionnaire, agent.",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/IncidentRequest"}}}},
+        "responses": {
+          "201": {"description": "Créé", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/IncidentResponse"}}}},
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"}
+        }
+      }
+    },
+    "/api/incidents/{id}": {
+      "get": {
+        "tags": ["M3 Places et incidents"],
+        "summary": "Lire un incident",
+        "operationId": "IncidentGet",
+        "description": "Rôle : administrateur, gestionnaire, agent.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}}],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/IncidentResponse"}}}
+          },
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "404": {"$ref": "#/components/responses/Introuvable"}
+        }
+      }
+    },
+    "/api/incidents/{id}/take": {
+      "post": {
+        "tags": ["M3 Places et incidents"],
+        "summary": "Prendre un incident en charge",
+        "operationId": "IncidentTakeCharge",
+        "description": "Rôle : administrateur, gestionnaire.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}}],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/IncidentResponse"}}}
+          },
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "404": {"$ref": "#/components/responses/Introuvable"},
+          "409": {
+            "description": "Conflit : INCIDENT_CLOSED",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+          }
+        }
+      }
+    },
+    "/api/incidents/{id}/close": {
+      "post": {
+        "tags": ["M3 Places et incidents"],
+        "summary": "Clore un incident",
+        "operationId": "IncidentClose",
+        "description": "Rôle : administrateur, gestionnaire.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CloseIncidentRequest"}}}},
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/IncidentResponse"}}}
+          },
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "404": {"$ref": "#/components/responses/Introuvable"},
+          "409": {
+            "description": "Conflit : INCIDENT_CLOSED",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+          }
+        }
+      }
+    },
+    "/api/sensors": {
+      "get": {
+        "tags": ["M4 Capteurs"],
+        "summary": "Lister les capteurs d'un parking",
+        "operationId": "SensorList",
+        "description": "Rôle : administrateur, gestionnaire.",
+        "parameters": [
+          {"name": "parkingId", "in": "query", "required": true, "schema": {"type": "integer", "format": "int64"}},
+          {"name": "withUnassigned", "in": "query", "required": false, "schema": {"type": "boolean", "default": false}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/SensorResponse"}}}}
+          },
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"}
+        }
+      },
+      "post": {
+        "tags": ["M4 Capteurs"],
+        "summary": "Enregistrer un capteur",
+        "operationId": "SensorRegister",
+        "description": "Rôle : administrateur, gestionnaire.",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SensorRegisterRequest"}}}},
+        "responses": {
+          "201": {"description": "Créé", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SensorResponse"}}}},
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "409": {
+            "description": "Conflit : SENSOR_CODE_TAKEN",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+          }
+        }
+      }
+    },
+    "/api/sensors/{id}": {
+      "get": {
+        "tags": ["M4 Capteurs"],
+        "summary": "Lire un capteur",
+        "operationId": "SensorGet",
+        "description": "Rôle : administrateur, gestionnaire.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}}],
+        "responses": {
+          "200": {"description": "Succès", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SensorResponse"}}}},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "404": {"$ref": "#/components/responses/Introuvable"}
+        }
+      }
+    },
+    "/api/sensors/{id}/spot": {
+      "put": {
+        "tags": ["M4 Capteurs"],
+        "summary": "Associer un capteur à une place",
+        "operationId": "SensorAssign",
+        "description": "Rôle : administrateur, gestionnaire.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SensorAssignRequest"}}}},
+        "responses": {
+          "200": {"description": "Succès", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SensorResponse"}}}},
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "404": {"$ref": "#/components/responses/Introuvable"},
+          "409": {
+            "description": "Conflit : SPOT_HAS_SENSOR",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+          }
+        }
+      },
+      "delete": {
+        "tags": ["M4 Capteurs"],
+        "summary": "Retirer un capteur de sa place",
+        "operationId": "SensorUnassign",
+        "description": "Rôle : administrateur, gestionnaire.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}}],
+        "responses": {
+          "200": {"description": "Succès", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SensorResponse"}}}},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "404": {"$ref": "#/components/responses/Introuvable"}
+        }
+      }
+    },
+    "/api/sensors/{id}/measurements": {
+      "get": {
+        "tags": ["M4 Capteurs"],
+        "summary": "Dernières mesures d'un capteur",
+        "operationId": "SensorMeasurements",
+        "description": "Rôle : administrateur, gestionnaire.",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}},
+          {"name": "max", "in": "query", "required": false, "schema": {"type": "integer", "format": "int32", "default": 100}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/MeasurementResponse"}}}}
+          },
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "404": {"$ref": "#/components/responses/Introuvable"}
+        }
+      }
+    },
+    "/api/reservations": {
+      "post": {
+        "tags": ["M5 Réservations"],
+        "summary": "Réserver la meilleure place. Indiquer un parkingId, ou une position et un rayon",
+        "operationId": "ReservationCreate",
+        "description": "Rôle : conducteur.",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {"type": "string", "example": "demande-0001"},
+            "description": "Clé unique de la demande. Le même envoi répété rend la même réservation (200)."
+          }
+        ],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CreateRequest"}}}},
+        "responses": {
+          "200": {
+            "description": "Demande déjà traitée : même réservation",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookingDto"}}}
+          },
+          "201": {"description": "Créé", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookingDto"}}}},
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "404": {"$ref": "#/components/responses/Introuvable"},
+          "409": {
+            "description": "Conflit : NO_SPOT, SPOT_TAKEN, VEHICLE_BUSY, PARKING_CLOSED, DUPLICATE_REQUEST",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+          }
+        }
+      },
+      "get": {
+        "tags": ["M5 Réservations"],
+        "summary": "Lister les réservations visibles par l'utilisateur",
+        "operationId": "ReservationList",
+        "description": "Rôle : conducteur, administrateur, gestionnaire.",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/ReservationDto"}}}}
+          },
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"}
+        }
+      }
+    },
+    "/api/reservations/{id}": {
+      "get": {
+        "tags": ["M5 Réservations"],
+        "summary": "Lire une réservation, avec son historique et son QR Code",
+        "operationId": "ReservationGet",
+        "description": "Rôle : conducteur, administrateur, gestionnaire.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}}],
+        "responses": {
+          "200": {"description": "Succès", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DetailDto"}}}},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "404": {"$ref": "#/components/responses/Introuvable"}
+        }
+      },
+      "delete": {
+        "tags": ["M5 Réservations"],
+        "summary": "Annuler une réservation (conducteur : jusqu'à 15 min avant le début)",
+        "operationId": "ReservationCancel",
+        "description": "Rôle : conducteur, administrateur, gestionnaire.",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}},
+          {"name": "reason", "in": "query", "required": false, "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "204": {"description": "Fait, sans contenu"},
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "404": {"$ref": "#/components/responses/Introuvable"},
+          "409": {
+            "description": "Conflit : NOT_CANCELLABLE, CANCEL_TOO_LATE",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+          }
+        }
+      }
+    },
+    "/api/reservations/{id}/extend": {
+      "post": {
+        "tags": ["M5 Réservations"],
+        "summary": "Prolonger une réservation",
+        "operationId": "ReservationExtend",
+        "description": "Rôle : conducteur.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ExtendRequest"}}}},
+        "responses": {
+          "200": {"description": "Succès", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DetailDto"}}}},
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "404": {"$ref": "#/components/responses/Introuvable"},
+          "409": {
+            "description": "Conflit : NOT_EXTENDABLE, SPOT_TAKEN, PARKING_CLOSED",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+          }
+        }
+      }
+    },
+    "/api/reservations/{id}/no-show-payment": {
+      "post": {
+        "tags": ["M5 Réservations"],
+        "summary": "Payer la pénalité d'absence. Carte refusée : réponse 200 avec le statut FAILED",
+        "operationId": "ReservationPayNoShow",
+        "description": "Rôle : conducteur.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PenaltyPayment"}}}},
+        "responses": {
+          "200": {"description": "Succès", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PaymentResult"}}}},
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "404": {"$ref": "#/components/responses/Introuvable"},
+          "409": {
+            "description": "Conflit : NO_PENALTY",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+          }
+        }
+      }
+    },
+    "/api/pricing/quote": {
+      "get": {
+        "tags": ["M6 Tarifs"],
+        "summary": "Calculer un devis pour un créneau",
+        "operationId": "PricingQuote",
+        "description": "Rôle : tout utilisateur connecté.",
+        "parameters": [
+          {"name": "parkingId", "in": "query", "required": true, "schema": {"type": "integer", "format": "int64"}},
+          {
+            "name": "category",
+            "in": "query",
+            "required": true,
+            "schema": {"type": "string", "enum": ["STANDARD", "PMR", "ELECTRIQUE", "MOTO"]}
+          },
+          {"name": "start", "in": "query", "required": true, "schema": {"type": "string", "example": "2026-12-22T17:30"}},
+          {"name": "end", "in": "query", "required": true, "schema": {"type": "string", "example": "2026-12-22T19:30"}}
+        ],
+        "responses": {
+          "200": {"description": "Succès", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/QuoteResponse"}}}},
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "409": {
+            "description": "Conflit : NO_PRICING_RULE",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+          }
+        }
+      }
+    },
+    "/api/pricing/rules": {
+      "get": {
+        "tags": ["M6 Tarifs"],
+        "summary": "Versions des règles tarifaires (sans parkingId : règle globale)",
+        "operationId": "PricingRules",
+        "description": "Rôle : administrateur, gestionnaire.",
+        "parameters": [{"name": "parkingId", "in": "query", "required": false, "schema": {"type": "integer", "format": "int64"}}],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/PricingRule"}}}}
+          },
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"}
+        }
+      },
+      "post": {
+        "tags": ["M6 Tarifs"],
+        "summary": "Créer une version de règle tarifaire (règle globale : administrateur seulement)",
+        "operationId": "PricingCreateRule",
+        "description": "Rôle : administrateur, gestionnaire.",
+        "parameters": [{"name": "parkingId", "in": "query", "required": false, "schema": {"type": "integer", "format": "int64"}}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RuleRequest"}}}},
+        "responses": {
+          "201": {"description": "Créé", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PricingRule"}}}},
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "409": {
+            "description": "Conflit : PRICING_VERSION_ORDER",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+          }
+        }
+      }
+    },
+    "/api/pricing/holidays": {
+      "get": {
+        "tags": ["M6 Tarifs"],
+        "summary": "Lister les jours fériés",
+        "operationId": "PricingHolidays",
+        "description": "Rôle : administrateur, gestionnaire.",
+        "parameters": [{"name": "from", "in": "query", "required": false, "schema": {"type": "string", "format": "date"}}],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/Holiday"}}}}
+          },
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"}
+        }
+      },
+      "post": {
+        "tags": ["M6 Tarifs"],
+        "summary": "Ajouter un jour férié",
+        "operationId": "PricingAddHoliday",
+        "description": "Rôle : administrateur.",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HolidayRequest"}}}},
+        "responses": {
+          "201": {"description": "Créé", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Holiday"}}}},
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "409": {
+            "description": "Conflit : HOLIDAY_EXISTS",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+          }
+        }
+      }
+    },
+    "/api/pricing/holidays/{id}": {
+      "delete": {
+        "tags": ["M6 Tarifs"],
+        "summary": "Supprimer un jour férié",
+        "operationId": "PricingDeleteHoliday",
+        "description": "Rôle : administrateur.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}}],
+        "responses": {
+          "204": {"description": "Fait, sans contenu"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "404": {"$ref": "#/components/responses/Introuvable"}
+        }
+      }
+    },
+    "/api/reservations/{id}/{direction}": {
+      "post": {
+        "tags": ["M7 Entrées et sorties"],
+        "summary": "Valider une entrée ou une sortie avec le QR Code",
+        "operationId": "AccessPass",
+        "description": "Rôle : agent.",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}},
+          {"name": "direction", "in": "path", "required": true, "schema": {"type": "string", "enum": ["entry", "exit"]}}
+        ],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ScanBody"}}}},
+        "responses": {
+          "200": {"description": "Succès", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PassageResult"}}}},
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "402": {
+            "description": "Reste à payer : sortie non enregistrée",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PassageResult"}}}
+          },
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "404": {"$ref": "#/components/responses/Introuvable"},
+          "409": {
+            "description": "Conflit : refus du QR Code, SPOT_NOT_FREE, NO_SESSION",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+          }
+        }
+      }
+    },
+    "/api/payments": {
+      "get": {
+        "tags": ["M8 Paiements"],
+        "summary": "Lister les paiements d'une période",
+        "operationId": "PaymentList",
+        "description": "Rôle : administrateur, gestionnaire.",
+        "parameters": [
+          {"name": "from", "in": "query", "required": false, "schema": {"type": "string", "format": "date"}},
+          {"name": "to", "in": "query", "required": false, "schema": {"type": "string", "format": "date"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/PaymentResponse"}}}}
+          },
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"}
+        }
+      },
+      "post": {
+        "tags": ["M8 Paiements"],
+        "summary": "Payer une réservation (simulé). Carte refusée : réponse 200 avec le statut FAILED",
+        "operationId": "PaymentPay",
+        "description": "Rôle : conducteur.",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PayRequest"}}}},
+        "responses": {
+          "200": {"description": "Succès", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PaymentResult"}}}},
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "404": {"$ref": "#/components/responses/Introuvable"},
+          "409": {
+            "description": "Conflit : ALREADY_PAID, PAYMENT_IN_PROGRESS, RESERVATION_NOT_PAYABLE",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+          }
+        }
+      }
+    },
+    "/api/payments/mine": {
+      "get": {
+        "tags": ["M8 Paiements"],
+        "summary": "Lister ses paiements",
+        "operationId": "PaymentMine",
+        "description": "Rôle : conducteur.",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/PaymentResponse"}}}}
+          },
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"}
+        }
+      }
+    },
+    "/api/payments/payable": {
+      "get": {
+        "tags": ["M8 Paiements"],
+        "summary": "Lister ses réservations à payer",
+        "operationId": "PaymentPayable",
+        "description": "Rôle : conducteur.",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/PayableReservation"}}}}
+          },
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"}
+        }
+      }
+    },
+    "/api/payments/{id}/refund": {
+      "post": {
+        "tags": ["M8 Paiements"],
+        "summary": "Rembourser un paiement, en totalité ou en partie",
+        "operationId": "PaymentRefund",
+        "description": "Rôle : administrateur, gestionnaire.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RefundRequest"}}}},
+        "responses": {
+          "200": {"description": "Succès", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PaymentResponse"}}}},
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "404": {"$ref": "#/components/responses/Introuvable"},
+          "409": {
+            "description": "Conflit : NOT_REFUNDABLE, ALREADY_REFUNDED",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+          }
+        }
+      }
+    },
+    "/api/invoices": {
+      "get": {
+        "tags": ["M8 Paiements"],
+        "summary": "Lister ses factures",
+        "operationId": "InvoiceMine",
+        "description": "Rôle : conducteur.",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/InvoiceResponse"}}}}
+          },
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"}
+        }
+      }
+    },
+    "/api/invoices/{id}/pdf": {
+      "get": {
+        "tags": ["M8 Paiements"],
+        "summary": "Télécharger une facture en PDF",
+        "operationId": "InvoicePdf",
+        "description": "Rôle : tout utilisateur connecté.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}}],
+        "responses": {
+          "200": {"description": "Facture", "content": {"application/pdf": {"schema": {"type": "string", "format": "binary"}}}},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "404": {"$ref": "#/components/responses/Introuvable"}
+        }
+      }
+    },
+    "/api/subscriptions/plans": {
+      "get": {
+        "tags": ["M8 Paiements"],
+        "summary": "Lister les formules d'abonnement",
+        "operationId": "SubscriptionPlans",
+        "description": "Rôle : tout utilisateur connecté.",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/Plan"}}}}
+          },
+          "401": {"$ref": "#/components/responses/NonConnecte"}
+        }
+      }
+    },
+    "/api/subscriptions/current": {
+      "get": {
+        "tags": ["M8 Paiements"],
+        "summary": "Lire son abonnement en cours (204 s'il n'y en a pas)",
+        "operationId": "SubscriptionCurrent",
+        "description": "Rôle : conducteur.",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CurrentSubscription"}}}
+          },
+          "204": {"description": "Aucun abonnement en cours"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"}
+        }
+      }
+    },
+    "/api/subscriptions": {
+      "post": {
+        "tags": ["M8 Paiements"],
+        "summary": "Souscrire un abonnement. Carte refusée : réponse 200 avec le statut FAILED",
+        "operationId": "SubscriptionSubscribe",
+        "description": "Rôle : conducteur.",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SubscribeRequest"}}}},
+        "responses": {
+          "200": {"description": "Succès", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PaymentResult"}}}},
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "409": {
+            "description": "Conflit : ALREADY_SUBSCRIBED",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+          }
+        }
+      }
+    },
+    "/api/notifications": {
+      "get": {
+        "tags": ["M9 Notifications"],
+        "summary": "Lister ses 100 dernières notifications",
+        "operationId": "NotificationList",
+        "description": "Rôle : tout utilisateur connecté.",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/NotificationDto"}}}}
+          },
+          "401": {"$ref": "#/components/responses/NonConnecte"}
+        }
+      }
+    },
+    "/api/notifications/unread-count": {
+      "get": {
+        "tags": ["M9 Notifications"],
+        "summary": "Compter ses notifications non lues",
+        "operationId": "NotificationUnread",
+        "description": "Rôle : tout utilisateur connecté.",
+        "responses": {
+          "200": {"description": "Succès", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/UnreadDto"}}}},
+          "401": {"$ref": "#/components/responses/NonConnecte"}
+        }
+      }
+    },
+    "/api/notifications/{id}/read": {
+      "patch": {
+        "tags": ["M9 Notifications"],
+        "summary": "Marquer une notification comme lue",
+        "operationId": "NotificationMarkRead",
+        "description": "Rôle : tout utilisateur connecté.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}}],
+        "responses": {
+          "204": {"description": "Fait, sans contenu"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "404": {"$ref": "#/components/responses/Introuvable"}
+        }
+      }
+    },
+    "/api/notifications/read-all": {
+      "patch": {
+        "tags": ["M9 Notifications"],
+        "summary": "Marquer toutes ses notifications comme lues",
+        "operationId": "NotificationMarkAllRead",
+        "description": "Rôle : tout utilisateur connecté.",
+        "responses": {"204": {"description": "Fait, sans contenu"}, "401": {"$ref": "#/components/responses/NonConnecte"}}
+      }
+    },
+    "/api/notifications/preferences": {
+      "get": {
+        "tags": ["M9 Notifications"],
+        "summary": "Lire ses préférences de notification",
+        "operationId": "NotificationPreferences",
+        "description": "Rôle : conducteur.",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/PreferenceDto"}}}}
+          },
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"}
+        }
+      },
+      "put": {
+        "tags": ["M9 Notifications"],
+        "summary": "Activer ou couper un type de notification",
+        "operationId": "NotificationSetPreference",
+        "description": "Rôle : conducteur.",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PreferenceDto"}}}},
+        "responses": {
+          "204": {"description": "Fait, sans contenu"},
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"}
+        }
+      }
+    },
+    "/api/notifications/favorites": {
+      "get": {
+        "tags": ["M9 Notifications"],
+        "summary": "Lister ses parkings favoris",
+        "operationId": "NotificationFavorites",
+        "description": "Rôle : conducteur.",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/Favorite"}}}}
+          },
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"}
+        }
+      }
+    },
+    "/api/notifications/favorites/{parkingId}": {
+      "put": {
+        "tags": ["M9 Notifications"],
+        "summary": "Ajouter un parking favori",
+        "operationId": "NotificationAddFavorite",
+        "description": "Rôle : conducteur.",
+        "parameters": [{"name": "parkingId", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}}],
+        "responses": {
+          "204": {"description": "Fait, sans contenu"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "404": {"$ref": "#/components/responses/Introuvable"},
+          "409": {
+            "description": "Conflit : TOO_MANY_FAVORITES",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+          }
+        }
+      },
+      "delete": {
+        "tags": ["M9 Notifications"],
+        "summary": "Retirer un parking favori",
+        "operationId": "NotificationRemoveFavorite",
+        "description": "Rôle : conducteur.",
+        "parameters": [{"name": "parkingId", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}}],
+        "responses": {
+          "204": {"description": "Fait, sans contenu"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "404": {"$ref": "#/components/responses/Introuvable"}
+        }
+      }
+    },
+    "/api/manager/alerts": {
+      "get": {
+        "tags": ["M9 Notifications"],
+        "summary": "Lister ses alertes, avec filtres",
+        "operationId": "ManagerAlertAlerts",
+        "description": "Rôle : administrateur, gestionnaire.",
+        "parameters": [
+          {"name": "parkingId", "in": "query", "required": false, "schema": {"type": "integer", "format": "int64"}},
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "RESERVATION_CONFIRMED",
+                "RESERVATION_REMINDER",
+                "PAYMENT_SUCCEEDED",
+                "PAYMENT_FAILED",
+                "FAVORITE_AVAILABLE",
+                "SENSOR_OFFLINE",
+                "INCONSISTENCY",
+                "ACCESS_REFUSED",
+                "HIGH_OCCUPANCY"
+              ]
+            }
+          },
+          {
+            "name": "severity",
+            "in": "query",
+            "required": false,
+            "schema": {"type": "string", "enum": ["INFO", "WARNING", "CRITICAL"]}
+          },
+          {"name": "unread", "in": "query", "required": false, "schema": {"type": "boolean"}},
+          {"name": "from", "in": "query", "required": false, "schema": {"type": "string", "format": "date"}},
+          {"name": "to", "in": "query", "required": false, "schema": {"type": "string", "format": "date"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/AlertResponse"}}}}
+          },
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"}
+        }
+      }
+    },
+    "/api/manager/alerts/{id}/read": {
+      "patch": {
+        "tags": ["M9 Notifications"],
+        "summary": "Marquer une alerte comme lue",
+        "operationId": "ManagerAlertMarkRead",
+        "description": "Rôle : administrateur, gestionnaire.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int64"}}],
+        "responses": {
+          "204": {"description": "Fait, sans contenu"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"},
+          "404": {"$ref": "#/components/responses/Introuvable"}
+        }
+      }
+    },
+    "/api/manager/alerts/read-all": {
+      "post": {
+        "tags": ["M9 Notifications"],
+        "summary": "Marquer toutes ses alertes comme lues",
+        "operationId": "ManagerAlertMarkAllRead",
+        "description": "Rôle : administrateur, gestionnaire.",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {"schema": {"type": "object", "properties": {"updated": {"type": "integer", "format": "int32"}}}}
+            }
+          },
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"}
+        }
+      }
+    },
+    "/api/manager/alert-settings": {
+      "get": {
+        "tags": ["M9 Notifications"],
+        "summary": "Lire les réglages d'alerte (sans parkingId : réglage global)",
+        "operationId": "ManagerAlertSetting",
+        "description": "Rôle : administrateur, gestionnaire.",
+        "parameters": [{"name": "parkingId", "in": "query", "required": false, "schema": {"type": "integer", "format": "int64"}}],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AlertSettingResponse"}}}
+          },
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"}
+        }
+      },
+      "put": {
+        "tags": ["M9 Notifications"],
+        "summary": "Modifier les réglages d'alerte (réglage global : administrateur seulement)",
+        "operationId": "ManagerAlertSave",
+        "description": "Rôle : administrateur, gestionnaire.",
+        "parameters": [{"name": "parkingId", "in": "query", "required": false, "schema": {"type": "integer", "format": "int64"}}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AlertSettingRequest"}}}},
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AlertSettingResponse"}}}
+          },
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"}
+        }
+      }
+    },
+    "/api/dashboard/overview": {
+      "get": {
+        "tags": ["M10 Tableau de bord"],
+        "summary": "Vue d'ensemble : occupation, revenus, réservations, incidents",
+        "operationId": "DashboardOverview",
+        "description": "Rôle : administrateur, gestionnaire.",
+        "parameters": [{"name": "parkingId", "in": "query", "required": false, "schema": {"type": "integer", "format": "int64"}}],
+        "responses": {
+          "200": {"description": "Succès", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Overview"}}}},
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"}
+        }
+      }
+    },
+    "/api/dashboard/revenue": {
+      "get": {
+        "tags": ["M10 Tableau de bord"],
+        "summary": "Revenus par jour et par mois",
+        "operationId": "DashboardRevenue",
+        "description": "Rôle : administrateur, gestionnaire.",
+        "parameters": [{"name": "parkingId", "in": "query", "required": false, "schema": {"type": "integer", "format": "int64"}}],
+        "responses": {
+          "200": {"description": "Succès", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Revenue"}}}},
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"}
+        }
+      }
+    },
+    "/api/dashboard/peak-hours": {
+      "get": {
+        "tags": ["M10 Tableau de bord"],
+        "summary": "Nombre d'entrées par heure de la journée",
+        "operationId": "DashboardPeakHours",
+        "description": "Rôle : administrateur, gestionnaire.",
+        "parameters": [{"name": "parkingId", "in": "query", "required": false, "schema": {"type": "integer", "format": "int64"}}],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/PeakHour"}}}}
+          },
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "403": {"$ref": "#/components/responses/Interdit"}
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {"jeton": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"}},
+    "responses": {
+      "Invalide": {
+        "description": "Données invalides",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+      },
+      "NonConnecte": {
+        "description": "Non connecté : jeton absent, invalide ou expiré, ou identifiants incorrects",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+      },
+      "Interdit": {
+        "description": "Rôle insuffisant ou parking hors périmètre",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+      },
+      "Introuvable": {
+        "description": "Élément introuvable",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+      }
+    },
+    "schemas": {
+      "AlertResponse": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer", "format": "int64"},
+          "parkingId": {"type": "integer", "format": "int64"},
+          "incidentId": {"type": "integer", "format": "int64"},
+          "type": {
+            "type": "string",
+            "enum": [
+              "RESERVATION_CONFIRMED",
+              "RESERVATION_REMINDER",
+              "PAYMENT_SUCCEEDED",
+              "PAYMENT_FAILED",
+              "FAVORITE_AVAILABLE",
+              "SENSOR_OFFLINE",
+              "INCONSISTENCY",
+              "ACCESS_REFUSED",
+              "HIGH_OCCUPANCY"
+            ]
+          },
+          "severity": {"type": "string", "enum": ["INFO", "WARNING", "CRITICAL"]},
+          "title": {"type": "string"},
+          "message": {"type": "string"},
+          "read": {"type": "boolean"},
+          "createdAt": {"type": "string", "example": "2026-12-22T17:30:00"}
+        }
+      },
+      "AlertSettingRequest": {
+        "type": "object",
+        "required": [
+          "occupancyThreshold",
+          "sensorOfflineSeconds",
+          "cooldownMinutes",
+          "notifySensorOffline",
+          "notifyInconsistency",
+          "notifyAccessRefused",
+          "notifyHighOccupancy"
+        ],
+        "properties": {
+          "occupancyThreshold": {"type": "integer", "format": "int32", "minimum": 1, "maximum": 100},
+          "sensorOfflineSeconds": {"type": "integer", "format": "int32", "minimum": 30, "maximum": 3600},
+          "cooldownMinutes": {"type": "integer", "format": "int32", "minimum": 0, "maximum": 1440},
+          "notifySensorOffline": {"type": "boolean"},
+          "notifyInconsistency": {"type": "boolean"},
+          "notifyAccessRefused": {"type": "boolean"},
+          "notifyHighOccupancy": {"type": "boolean"}
+        }
+      },
+      "AlertSettingResponse": {
+        "type": "object",
+        "properties": {
+          "parkingId": {"type": "integer", "format": "int64"},
+          "own": {"type": "boolean"},
+          "occupancyThreshold": {"type": "integer", "format": "int32"},
+          "sensorOfflineSeconds": {"type": "integer", "format": "int32"},
+          "cooldownMinutes": {"type": "integer", "format": "int32"},
+          "notifySensorOffline": {"type": "boolean"},
+          "notifyInconsistency": {"type": "boolean"},
+          "notifyAccessRefused": {"type": "boolean"},
+          "notifyHighOccupancy": {"type": "boolean"}
+        }
+      },
+      "AlternativeDto": {
+        "type": "object",
+        "properties": {
+          "spotId": {"type": "integer", "format": "int64"},
+          "spotNumber": {"type": "string"},
+          "parkingId": {"type": "integer", "format": "int64"},
+          "parkingName": {"type": "string"},
+          "category": {"type": "string", "enum": ["STANDARD", "PMR", "ELECTRIQUE", "MOTO"]},
+          "total": {"type": "number"},
+          "score": {"type": "number"}
+        }
+      },
+      "Availability": {
+        "type": "object",
+        "properties": {
+          "zoneId": {"type": "integer", "format": "int64"},
+          "zoneCode": {"type": "string"},
+          "zoneLabel": {"type": "string"},
+          "category": {"type": "string", "enum": ["STANDARD", "PMR", "ELECTRIQUE", "MOTO"]},
+          "free": {"type": "integer", "format": "int32"},
+          "total": {"type": "integer", "format": "int32"}
+        }
+      },
+      "BookingDto": {
+        "type": "object",
+        "properties": {
+          "reservation": {"$ref": "#/components/schemas/ReservationDto"},
+          "alternatives": {"type": "array", "items": {"$ref": "#/components/schemas/AlternativeDto"}}
+        }
+      },
+      "CloseIncidentRequest": {"type": "object", "required": ["resolution"], "properties": {"resolution": {"type": "string", "maxLength": 500}}},
+      "CreateRequest": {
+        "type": "object",
+        "properties": {
+          "vehicleId": {"type": "integer", "format": "int64"},
+          "start": {"type": "string", "example": "2026-12-22T17:30:00"},
+          "end": {"type": "string", "example": "2026-12-22T19:30:00"},
+          "latitude": {"type": "number"},
+          "longitude": {"type": "number"},
+          "parkingId": {"type": "integer", "format": "int64"},
+          "profile": {"type": "string", "enum": ["Équilibré", "Proche", "Économique"]},
+          "radiusMeters": {"type": "integer", "format": "int32", "example": 2000}
+        },
+        "required": ["vehicleId", "start", "end"]
+      },
+      "CurrentSubscription": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer", "format": "int64"},
+          "plan": {"type": "string"},
+          "startDate": {"type": "string"},
+          "endDate": {"type": "string"},
+          "discount": {"type": "string"}
+        }
+      },
+      "DetailDto": {
+        "type": "object",
+        "properties": {
+          "reservation": {"$ref": "#/components/schemas/ReservationDto"},
+          "history": {"type": "array", "items": {"$ref": "#/components/schemas/HistoryDto"}},
+          "qr": {"$ref": "#/components/schemas/QrCode"},
+          "noShowPenalty": {"type": "number"}
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "timestamp": {"type": "string"},
+          "status": {"type": "integer", "format": "int32"},
+          "code": {"type": "string"},
+          "message": {"type": "string"},
+          "path": {"type": "string"},
+          "traceId": {"type": "string"}
+        }
+      },
+      "ExtendRequest": {"type": "object", "properties": {"end": {"type": "string", "example": "2026-12-22T20:30:00"}}, "required": ["end"]},
+      "Favorite": {"type": "object", "properties": {"parkingId": {"type": "integer", "format": "int64"}, "name": {"type": "string"}}},
+      "ForgotRequest": {"type": "object", "properties": {"email": {"type": "string"}}, "required": ["email"]},
+      "GenerateSpotsRequest": {
+        "type": "object",
+        "required": ["zoneId", "prefix", "category", "count"],
+        "properties": {
+          "zoneId": {"type": "integer", "format": "int64", "minimum": 1},
+          "prefix": {"type": "string", "maxLength": 6, "pattern": "[A-Za-z0-9-]+"},
+          "count": {"type": "integer", "format": "int32", "minimum": 1, "maximum": 200},
+          "category": {"type": "string", "enum": ["STANDARD", "PMR", "ELECTRIQUE", "MOTO"]}
+        }
+      },
+      "Health": {
+        "type": "object",
+        "properties": {
+          "status": {"type": "string", "enum": ["UP", "DOWN"]},
+          "database": {"type": "string", "enum": ["UP", "DOWN"]},
+          "time": {"type": "string", "format": "date-time"}
+        }
+      },
+      "HistoryDto": {
+        "type": "object",
+        "properties": {
+          "status": {"type": "string", "enum": ["CONFIRMEE", "EN_COURS", "TERMINEE", "ANNULEE", "EXPIREE"]},
+          "authorId": {"type": "integer", "format": "int64"},
+          "reason": {"type": "string"},
+          "changedAt": {"type": "string", "example": "2026-12-22T17:30:00"}
+        }
+      },
+      "HistoryResponse": {
+        "type": "object",
+        "properties": {
+          "oldStatus": {"type": "string", "enum": ["LIBRE", "RESERVEE", "OCCUPEE", "INDISPONIBLE"]},
+          "newStatus": {"type": "string", "enum": ["LIBRE", "RESERVEE", "OCCUPEE", "INDISPONIBLE"]},
+          "source": {"type": "string", "enum": ["RESERVATION", "SENSOR", "AGENT", "MANAGER", "SYSTEM"]},
+          "reason": {"type": "string"},
+          "changedBy": {"type": "integer", "format": "int64"},
+          "changedAt": {"type": "string", "example": "2026-12-22T17:30:00"}
+        }
+      },
+      "Holiday": {
+        "type": "object",
+        "properties": {
+          "day": {"type": "string", "format": "date"},
+          "createdAt": {"type": "string", "example": "2026-12-22T17:30:00"},
+          "createdBy": {"type": "integer", "format": "int64"},
+          "label": {"type": "string"},
+          "id": {"type": "integer", "format": "int64"}
+        }
+      },
+      "HolidayRequest": {
+        "type": "object",
+        "required": ["day", "label"],
+        "properties": {"day": {"type": "string", "format": "date"}, "label": {"type": "string", "maxLength": 80}}
+      },
+      "IncidentRequest": {
+        "type": "object",
+        "required": ["parkingId", "type", "description"],
+        "properties": {
+          "parkingId": {"type": "integer", "format": "int64", "minimum": 1},
+          "spotId": {"type": "integer", "format": "int64", "minimum": 1},
+          "type": {"type": "string", "enum": ["SENSOR_OFFLINE", "INCONSISTENCY", "UNAUTHORIZED_ACCESS", "SENSOR_ANOMALY", "OTHER"]},
+          "description": {"type": "string", "maxLength": 500}
+        }
+      },
+      "IncidentResponse": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer", "format": "int64"},
+          "parkingId": {"type": "integer", "format": "int64"},
+          "spotId": {"type": "integer", "format": "int64"},
+          "sensorId": {"type": "integer", "format": "int64"},
+          "reservationId": {"type": "integer", "format": "int64"},
+          "type": {"type": "string", "enum": ["SENSOR_OFFLINE", "INCONSISTENCY", "UNAUTHORIZED_ACCESS", "SENSOR_ANOMALY", "OTHER"]},
+          "status": {"type": "string", "enum": ["OPEN", "IN_PROGRESS", "CLOSED"]},
+          "description": {"type": "string"},
+          "resolution": {"type": "string"},
+          "reportedBy": {"type": "integer", "format": "int64"},
+          "assignedTo": {"type": "integer", "format": "int64"},
+          "closedBy": {"type": "integer", "format": "int64"},
+          "createdAt": {"type": "string", "example": "2026-12-22T17:30:00"},
+          "closedAt": {"type": "string", "example": "2026-12-22T17:30:00"}
+        }
+      },
+      "Incidents": {
+        "type": "object",
+        "properties": {
+          "open": {"type": "integer", "format": "int64"},
+          "inProgress": {"type": "integer", "format": "int64"},
+          "closed": {"type": "integer", "format": "int64"}
+        }
+      },
+      "InvoiceResponse": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer", "format": "int64"},
+          "paymentId": {"type": "integer", "format": "int64"},
+          "number": {"type": "string"},
+          "parkingAmount": {"type": "number"},
+          "discount": {"type": "number"},
+          "penalty": {"type": "number"},
+          "total": {"type": "number"},
+          "issuedAt": {"type": "string", "example": "2026-12-22T17:30:00"}
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "properties": {"email": {"type": "string", "example": "driver@smartpark.test"}, "password": {"type": "string", "format": "password"}},
+        "required": ["email", "password"]
+      },
+      "MeResponse": {
+        "type": "object",
+        "properties": {
+          "user": {"$ref": "#/components/schemas/UserDto"},
+          "vehicles": {"type": "array", "items": {"$ref": "#/components/schemas/VehicleDto"}}
+        }
+      },
+      "MeasurementResponse": {
+        "type": "object",
+        "properties": {
+          "occupied": {"type": "boolean"},
+          "battery": {"type": "integer", "format": "int32"},
+          "measuredAt": {"type": "string", "example": "2026-12-22T17:30:00"},
+          "receivedAt": {"type": "string", "example": "2026-12-22T17:30:00"}
+        }
+      },
+      "NotificationDto": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer", "format": "int64"},
+          "type": {
+            "type": "string",
+            "enum": [
+              "RESERVATION_CONFIRMED",
+              "RESERVATION_REMINDER",
+              "PAYMENT_SUCCEEDED",
+              "PAYMENT_FAILED",
+              "FAVORITE_AVAILABLE",
+              "SENSOR_OFFLINE",
+              "INCONSISTENCY",
+              "ACCESS_REFUSED",
+              "HIGH_OCCUPANCY"
+            ]
+          },
+          "title": {"type": "string"},
+          "message": {"type": "string"},
+          "read": {"type": "boolean"},
+          "createdAt": {"type": "string", "example": "2026-12-22T17:30:00"}
+        }
+      },
+      "Occupancy": {
+        "type": "object",
+        "properties": {
+          "capacity": {"type": "integer", "format": "int32"},
+          "free": {"type": "integer", "format": "int32"},
+          "reserved": {"type": "integer", "format": "int32"},
+          "occupied": {"type": "integer", "format": "int32"},
+          "unavailable": {"type": "integer", "format": "int32"},
+          "ratePercent": {"type": "number"}
+        }
+      },
+      "Overview": {
+        "type": "object",
+        "properties": {
+          "occupancy": {"$ref": "#/components/schemas/Occupancy"},
+          "revenueToday": {"type": "number"},
+          "revenueMonth": {"type": "number"},
+          "subscriptionsMonth": {"type": "number"},
+          "reservations": {"type": "object", "additionalProperties": {"type": "integer", "format": "int64"}},
+          "averageStayMinutes": {"type": "integer", "format": "int64"},
+          "incidents": {"$ref": "#/components/schemas/Incidents"},
+          "parkings": {"type": "array", "items": {"$ref": "#/components/schemas/ParkingRow"}}
+        }
+      },
+      "PageParkingResponse": {
+        "type": "object",
+        "properties": {
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/ParkingResponse"}},
+          "page": {"type": "integer", "format": "int32"},
+          "size": {"type": "integer", "format": "int32"},
+          "total": {"type": "integer", "format": "int64"}
+        }
+      },
+      "ParkingRequest": {
+        "type": "object",
+        "required": ["name", "address", "latitude", "longitude"],
+        "properties": {
+          "name": {"type": "string", "maxLength": 120},
+          "address": {"type": "string", "maxLength": 255},
+          "latitude": {"type": "number", "minimum": -90, "maximum": 90},
+          "longitude": {"type": "number", "minimum": -180, "maximum": 180},
+          "openingHours": {
+            "type": "object",
+            "description": "Jours MON à SUN. Jour absent ou liste vide : fermé.",
+            "additionalProperties": {"type": "array", "items": {"type": "string"}},
+            "example": {"MON": ["07:00", "23:00"], "TUE": ["07:00", "23:00"]}
+          },
+          "version": {"type": "integer", "format": "int32"}
+        }
+      },
+      "ParkingResponse": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer", "format": "int64"},
+          "name": {"type": "string"},
+          "address": {"type": "string"},
+          "latitude": {"type": "number"},
+          "longitude": {"type": "number"},
+          "openingHours": {
+            "type": "object",
+            "description": "Jours MON à SUN. Jour absent ou liste vide : fermé.",
+            "additionalProperties": {"type": "array", "items": {"type": "string"}},
+            "example": {"MON": ["07:00", "23:00"], "TUE": ["07:00", "23:00"]}
+          },
+          "active": {"type": "boolean"},
+          "capacity": {"type": "integer", "format": "int32"},
+          "freeSpots": {"type": "integer", "format": "int32"},
+          "reservedSpots": {"type": "integer", "format": "int32"},
+          "occupiedSpots": {"type": "integer", "format": "int32"},
+          "unavailableSpots": {"type": "integer", "format": "int32"},
+          "createdAt": {"type": "string", "example": "2026-12-22T17:30:00"},
+          "version": {"type": "integer", "format": "int32"}
+        }
+      },
+      "ParkingRow": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer", "format": "int64"},
+          "name": {"type": "string"},
+          "occupancy": {"$ref": "#/components/schemas/Occupancy"},
+          "revenueMonth": {"type": "number"},
+          "reservations": {"type": "integer", "format": "int64"},
+          "averageStayMinutes": {"type": "integer", "format": "int64"},
+          "openIncidents": {"type": "integer", "format": "int64"}
+        }
+      },
+      "ParkingStaffRequest": {
+        "type": "object",
+        "required": ["userId", "staffRole"],
+        "properties": {
+          "userId": {"type": "integer", "format": "int64", "minimum": 1},
+          "staffRole": {"type": "string", "enum": ["MANAGER", "AGENT"]}
+        }
+      },
+      "ParkingSummary": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer", "format": "int64"},
+          "name": {"type": "string"},
+          "address": {"type": "string"},
+          "latitude": {"type": "number"},
+          "longitude": {"type": "number"},
+          "freeSpots": {"type": "integer", "format": "int32"}
+        }
+      },
+      "PassageResult": {
+        "type": "object",
+        "properties": {
+          "outcome": {"type": "string", "enum": ["ENTRY", "EXIT", "PAYMENT_REQUIRED"]},
+          "reservationId": {"type": "integer", "format": "int64"},
+          "parkingName": {"type": "string"},
+          "spotNumber": {"type": "string"},
+          "entryTime": {"type": "string", "example": "2026-12-22T17:30:00"},
+          "exitTime": {"type": "string", "example": "2026-12-22T17:30:00"},
+          "durationMinutes": {"type": "integer", "format": "int64"},
+          "lateMinutes": {"type": "integer", "format": "int64"},
+          "price": {"type": "number"},
+          "penalty": {"type": "number"},
+          "finalAmount": {"type": "number"},
+          "due": {"type": "number"},
+          "message": {"type": "string"}
+        }
+      },
+      "PayRequest": {
+        "type": "object",
+        "required": ["reservationId", "cardNumber", "cardHolder", "cardExpiry"],
+        "properties": {
+          "reservationId": {"type": "integer", "format": "int64"},
+          "cardNumber": {
+            "type": "string",
+            "pattern": "[\\d\\s-]{13,23}",
+            "example": "4242424242424242",
+            "description": "Carte de test. Refusée si elle se termine par 0000."
+          },
+          "cardHolder": {"type": "string", "maxLength": 80, "example": "Conducteur Test"},
+          "cardExpiry": {"type": "string", "pattern": "(0[1-9]|1[0-2])/\\d{2}", "example": "12/28"}
+        }
+      },
+      "PayableReservation": {
+        "type": "object",
+        "properties": {
+          "reservationId": {"type": "integer", "format": "int64"},
+          "label": {"type": "string"},
+          "amount": {"type": "number"},
+          "end": {"type": "string", "example": "2026-12-22T17:30:00"},
+          "blocked": {"type": "boolean"},
+          "start": {"type": "string", "example": "2026-12-22T17:30:00"},
+          "attempts": {"type": "integer", "format": "int32"}
+        }
+      },
+      "PaymentResponse": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer", "format": "int64"},
+          "reservationId": {"type": "integer", "format": "int64"},
+          "subscriptionId": {"type": "integer", "format": "int64"},
+          "parentPaymentId": {"type": "integer", "format": "int64"},
+          "type": {"type": "string", "enum": ["CHARGE", "REFUND"]},
+          "purpose": {"type": "string", "enum": ["RESERVATION", "EXIT", "NO_SHOW", "SUBSCRIPTION"]},
+          "status": {"type": "string", "enum": ["PENDING", "SUCCEEDED", "FAILED", "REFUNDED"]},
+          "amount": {"type": "number"},
+          "attempt": {"type": "integer", "format": "int32"},
+          "transactionRef": {"type": "string"},
+          "cardLast4": {"type": "string"},
+          "failureReason": {"type": "string"},
+          "reason": {"type": "string"},
+          "createdAt": {"type": "string", "example": "2026-12-22T17:30:00"},
+          "processedAt": {"type": "string", "example": "2026-12-22T17:30:00"},
+          "driverId": {"type": "integer", "format": "int64"},
+          "parkingId": {"type": "integer", "format": "int64"}
+        }
+      },
+      "PaymentResult": {
+        "type": "object",
+        "properties": {
+          "paymentId": {"type": "integer", "format": "int64"},
+          "status": {"type": "string", "enum": ["PENDING", "SUCCEEDED", "FAILED", "REFUNDED"]},
+          "message": {"type": "string"}
+        }
+      },
+      "PeakHour": {
+        "type": "object",
+        "properties": {"hour": {"type": "integer", "format": "int32"}, "entries": {"type": "integer", "format": "int64"}}
+      },
+      "PenaltyPayment": {"type": "object", "properties": {"cardNumber": {"type": "string", "example": "4242424242424242"}}},
+      "Plan": {
+        "type": "object",
+        "properties": {
+          "months": {"type": "integer", "format": "int32"},
+          "code": {"type": "string"},
+          "discount": {"type": "number"},
+          "label": {"type": "string"},
+          "price": {"type": "number"}
+        }
+      },
+      "Point": {"type": "object", "properties": {"date": {"type": "string", "format": "date"}, "amount": {"type": "number"}}},
+      "PreferenceDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "RESERVATION_CONFIRMED",
+              "RESERVATION_REMINDER",
+              "PAYMENT_SUCCEEDED",
+              "PAYMENT_FAILED",
+              "FAVORITE_AVAILABLE",
+              "SENSOR_OFFLINE",
+              "INCONSISTENCY",
+              "ACCESS_REFUSED",
+              "HIGH_OCCUPANCY"
+            ]
+          },
+          "enabled": {"type": "boolean"}
+        },
+        "required": ["type", "enabled"]
+      },
+      "PricingRule": {
+        "type": "object",
+        "properties": {
+          "version": {"type": "integer", "format": "int32"},
+          "createdAt": {"type": "string", "example": "2026-12-22T17:30:00"},
+          "parkingId": {"type": "integer", "format": "int64"},
+          "createdBy": {"type": "integer", "format": "int64"},
+          "label": {"type": "string"},
+          "ratePmr": {"type": "number"},
+          "validTo": {"type": "string", "example": "2026-12-22T17:30:00"},
+          "latePenaltyFactor": {"type": "number"},
+          "coefOccupancyNormal": {"type": "number"},
+          "discountSubscriber": {"type": "number"},
+          "discountLongStay": {"type": "number"},
+          "coefOccupancyLow": {"type": "number"},
+          "coefOccupancyHigh": {"type": "number"},
+          "coefOccupancyFull": {"type": "number"},
+          "coefSundayHoliday": {"type": "number"},
+          "coefOffPeak": {"type": "number"},
+          "rateMoto": {"type": "number"},
+          "rateElectrique": {"type": "number"},
+          "coefPeak": {"type": "number"},
+          "validFrom": {"type": "string", "example": "2026-12-22T17:30:00"},
+          "rateStandard": {"type": "number"},
+          "discountMax": {"type": "number"},
+          "noShowPenalty": {"type": "number"},
+          "id": {"type": "integer", "format": "int64"}
+        }
+      },
+      "ProfileRequest": {"type": "object", "properties": {"fullName": {"type": "string"}, "phone": {"type": "string"}}, "required": ["fullName"]},
+      "QrCode": {
+        "type": "object",
+        "properties": {
+          "direction": {"type": "string"},
+          "token": {"type": "string"},
+          "expiresAt": {"type": "string", "example": "2026-12-22T17:30:00"},
+          "image": {"type": "string"}
+        }
+      },
+      "QuoteResponse": {
+        "type": "object",
+        "properties": {
+          "pricingRuleId": {"type": "integer", "format": "int64"},
+          "baseRate": {"type": "number"},
+          "hours": {"type": "number"},
+          "occupancyFactor": {"type": "number"},
+          "hourFactor": {"type": "number"},
+          "dayFactor": {"type": "number"},
+          "discountRate": {"type": "number"},
+          "hourlyRate": {"type": "number"},
+          "total": {"type": "number"}
+        }
+      },
+      "ReasonRequest": {"type": "object", "required": ["reason"], "properties": {"reason": {"type": "string", "maxLength": 255}}},
+      "RefreshRequest": {"type": "object", "properties": {"refreshToken": {"type": "string"}}, "required": ["refreshToken"]},
+      "RefundRequest": {
+        "type": "object",
+        "required": ["amount", "reason"],
+        "properties": {"amount": {"type": "number", "minimum": 0.01}, "reason": {"type": "string", "maxLength": 255}}
+      },
+      "RegisterRequest": {
+        "type": "object",
+        "properties": {
+          "fullName": {"type": "string"},
+          "email": {"type": "string"},
+          "password": {"type": "string", "minLength": 8, "format": "password"}
+        },
+        "required": ["fullName", "email", "password"]
+      },
+      "ReservationDto": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer", "format": "int64"},
+          "vehicleId": {"type": "integer", "format": "int64"},
+          "plate": {"type": "string"},
+          "spotId": {"type": "integer", "format": "int64"},
+          "spotNumber": {"type": "string"},
+          "parkingId": {"type": "integer", "format": "int64"},
+          "parkingName": {"type": "string"},
+          "start": {"type": "string", "example": "2026-12-22T17:30:00"},
+          "end": {"type": "string", "example": "2026-12-22T17:30:00"},
+          "status": {"type": "string", "enum": ["CONFIRMEE", "EN_COURS", "TERMINEE", "ANNULEE", "EXPIREE"]},
+          "guaranteedPrice": {"type": "number"},
+          "createdAt": {"type": "string", "example": "2026-12-22T17:30:00"}
+        }
+      },
+      "ResetRequest": {
+        "type": "object",
+        "properties": {"token": {"type": "string"}, "password": {"type": "string", "minLength": 8, "format": "password"}},
+        "required": ["token", "password"]
+      },
+      "Revenue": {
+        "type": "object",
+        "properties": {
+          "daily": {"type": "array", "items": {"$ref": "#/components/schemas/Point"}},
+          "monthly": {"type": "array", "items": {"$ref": "#/components/schemas/Point"}}
+        }
+      },
+      "RuleRequest": {
+        "type": "object",
+        "required": [
+          "validFrom",
+          "rateStandard",
+          "ratePmr",
+          "rateElectrique",
+          "rateMoto",
+          "coefOccupancyLow",
+          "coefOccupancyNormal",
+          "coefOccupancyHigh",
+          "coefOccupancyFull",
+          "coefOffPeak",
+          "coefPeak",
+          "coefSundayHoliday",
+          "discountSubscriber",
+          "discountLongStay",
+          "discountMax",
+          "latePenaltyFactor",
+          "noShowPenalty"
+        ],
+        "properties": {
+          "label": {"type": "string", "maxLength": 120},
+          "validFrom": {"type": "string", "example": "2026-12-22T17:30:00"},
+          "rateStandard": {"type": "number", "minimum": 0.01},
+          "ratePmr": {"type": "number", "minimum": 0.01},
+          "rateElectrique": {"type": "number", "minimum": 0.01},
+          "rateMoto": {"type": "number", "minimum": 0.01},
+          "coefOccupancyLow": {"type": "number", "minimum": 0.01, "maximum": 9.99},
+          "coefOccupancyNormal": {"type": "number", "minimum": 0.01, "maximum": 9.99},
+          "coefOccupancyHigh": {"type": "number", "minimum": 0.01, "maximum": 9.99},
+          "coefOccupancyFull": {"type": "number", "minimum": 0.01, "maximum": 9.99},
+          "coefOffPeak": {"type": "number", "minimum": 0.01, "maximum": 9.99},
+          "coefPeak": {"type": "number", "minimum": 0.01, "maximum": 9.99},
+          "coefSundayHoliday": {"type": "number", "minimum": 0.01, "maximum": 9.99},
+          "discountSubscriber": {"type": "number", "minimum": 0, "maximum": 1},
+          "discountLongStay": {"type": "number", "minimum": 0, "maximum": 1},
+          "discountMax": {"type": "number", "minimum": 0, "maximum": 1},
+          "latePenaltyFactor": {"type": "number", "minimum": 1, "maximum": 9.99},
+          "noShowPenalty": {"type": "number", "minimum": 0}
+        }
+      },
+      "ScanBody": {
+        "type": "object",
+        "properties": {
+          "parkingId": {"type": "integer", "format": "int64"},
+          "token": {"type": "string", "description": "Jeton lu dans le QR Code."},
+          "cardNumber": {"type": "string", "example": "4242424242424242"},
+          "payLater": {"type": "boolean", "description": "Sortie seulement : laisser sortir sans payer."}
+        },
+        "required": ["parkingId", "token"]
+      },
+      "SensorAssignRequest": {"type": "object", "required": ["spotId"], "properties": {"spotId": {"type": "integer", "format": "int64", "minimum": 1}}},
+      "SensorRegisterRequest": {"type": "object", "required": ["code"], "properties": {"code": {"type": "string", "pattern": "[A-Za-z0-9_-]{3,40}"}}},
+      "SensorResponse": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer", "format": "int64"},
+          "code": {"type": "string"},
+          "spotId": {"type": "integer", "format": "int64"},
+          "status": {"type": "string", "enum": ["ONLINE", "OFFLINE"]},
+          "battery": {"type": "integer", "format": "int32"},
+          "occupied": {"type": "boolean"},
+          "lastMeasuredAt": {"type": "string", "example": "2026-12-22T17:30:00"},
+          "lastSeenAt": {"type": "string", "example": "2026-12-22T17:30:00"},
+          "createdAt": {"type": "string", "example": "2026-12-22T17:30:00"}
+        }
+      },
+      "SpotRequest": {
+        "type": "object",
+        "required": ["number", "category"],
+        "properties": {
+          "zoneId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "Obligatoire à la création, ignoré à la modification."
+          },
+          "number": {"type": "string", "maxLength": 10, "pattern": "[A-Za-z0-9-]+"},
+          "category": {"type": "string", "enum": ["STANDARD", "PMR", "ELECTRIQUE", "MOTO"]},
+          "walkingMeters": {"type": "integer", "format": "int32", "minimum": 0, "maximum": 5000},
+          "version": {"type": "integer", "format": "int32"}
+        }
+      },
+      "SpotResponse": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer", "format": "int64"},
+          "zoneId": {"type": "integer", "format": "int64"},
+          "number": {"type": "string"},
+          "category": {"type": "string", "enum": ["STANDARD", "PMR", "ELECTRIQUE", "MOTO"]},
+          "status": {"type": "string", "enum": ["LIBRE", "RESERVEE", "OCCUPEE", "INDISPONIBLE"]},
+          "walkingMeters": {"type": "integer", "format": "int32"},
+          "version": {"type": "integer", "format": "int32"}
+        }
+      },
+      "StaffRequest": {
+        "type": "object",
+        "properties": {
+          "fullName": {"type": "string"},
+          "email": {"type": "string"},
+          "password": {"type": "string", "minLength": 8, "format": "password"},
+          "role": {"type": "string", "enum": ["MANAGER", "AGENT"]}
+        },
+        "required": ["fullName", "email", "password", "role"]
+      },
+      "StaffResponse": {
+        "type": "object",
+        "properties": {
+          "userId": {"type": "integer", "format": "int64"},
+          "fullName": {"type": "string"},
+          "email": {"type": "string"},
+          "staffRole": {"type": "string", "enum": ["MANAGER", "AGENT"]},
+          "assignedAt": {"type": "string", "example": "2026-12-22T17:30:00"}
+        }
+      },
+      "SubscribeRequest": {
+        "type": "object",
+        "required": ["plan"],
+        "properties": {
+          "plan": {"type": "string", "enum": ["MENSUEL", "TRIMESTRIEL", "ANNUEL"]},
+          "cardNumber": {"type": "string", "pattern": "[\\d\\s-]{13,23}", "example": "4242424242424242"}
+        }
+      },
+      "Tokens": {
+        "type": "object",
+        "properties": {
+          "accessToken": {"type": "string"},
+          "tokenType": {"type": "string"},
+          "expiresIn": {"type": "integer", "format": "int64"},
+          "refreshToken": {"type": "string"}
+        }
+      },
+      "UnreadDto": {"type": "object", "properties": {"unread": {"type": "integer", "format": "int64"}}},
+      "UserDto": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer", "format": "int64"},
+          "email": {"type": "string"},
+          "fullName": {"type": "string"},
+          "phone": {"type": "string"},
+          "role": {"type": "string", "enum": ["ADMIN", "MANAGER", "DRIVER", "AGENT"]},
+          "enabled": {"type": "boolean"}
+        }
+      },
+      "VehicleDto": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer", "format": "int64"},
+          "plate": {"type": "string"},
+          "category": {"type": "string", "enum": ["STANDARD", "PMR", "ELECTRIQUE", "MOTO"]},
+          "brand": {"type": "string"}
+        }
+      },
+      "VehicleRequest": {
+        "type": "object",
+        "properties": {
+          "plate": {"type": "string"},
+          "category": {"type": "string", "enum": ["STANDARD", "PMR", "ELECTRIQUE", "MOTO"]},
+          "brand": {"type": "string"}
+        },
+        "required": ["plate", "category"]
+      },
+      "ZoneRequest": {
+        "type": "object",
+        "required": ["code", "label"],
+        "properties": {
+          "code": {"type": "string", "maxLength": 20, "pattern": "[A-Za-z0-9-]+"},
+          "label": {"type": "string", "maxLength": 80},
+          "floor": {"type": "integer", "format": "int32", "minimum": -10, "maximum": 50},
+          "version": {"type": "integer", "format": "int32"}
+        }
+      },
+      "ZoneResponse": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer", "format": "int64"},
+          "parkingId": {"type": "integer", "format": "int64"},
+          "code": {"type": "string"},
+          "label": {"type": "string"},
+          "floor": {"type": "integer", "format": "int32"},
+          "version": {"type": "integer", "format": "int32"}
+        }
+      }
+    }
+  }
+}

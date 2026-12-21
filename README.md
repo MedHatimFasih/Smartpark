@@ -16,6 +16,8 @@ Java 17 · Jakarta EE 10 · Payara 6 · MySQL 8 · MQTT · IntelliJ IDEA
 
 API : http://localhost:8080/smartpark/api/health doit répondre 200.
 
+Documentation Swagger de l'API : http://localhost:8080/smartpark/api-docs.html . Elle lit `webapp/src/main/webapp/openapi.json`, à mettre à jour quand l'API change (`OpenApiTest` échoue sinon).
+
 En ligne de commande, la même chose avec Maven : `mvn -pl webapp package cargo:run`. Arrêt : `Ctrl+C`.
 
 Si vous modifiez le mot de passe MySQL, relancez : il est lu au moment de créer le WAR.

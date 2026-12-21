@@ -87,6 +87,13 @@
             <version>${openpdf.version}</version>
         </dependency>
 
+        <!-- Page api-docs.html : interface Swagger, servie sous /webjars/swagger-ui/<version>/ -->
+        <dependency>
+            <groupId>org.webjars</groupId>
+            <artifactId>swagger-ui</artifactId>
+            <version>${swagger-ui.version}</version>
+        </dependency>
+
         <!-- Tests -->
         <dependency>
             <groupId>org.junit.jupiter</groupId>
