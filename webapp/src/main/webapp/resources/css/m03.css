@@ -32,6 +32,8 @@
 .m03-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: .55rem; }
 .m03-spot { position: relative; display: flex; flex-direction: column; justify-content: space-between; min-height: 78px; padding: .45rem .55rem; border-radius: 8px; border: 2px solid transparent; color: #fff; text-decoration: none; transition: transform .12s ease, box-shadow .12s ease, background-color .4s ease; box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
 .m03-spot:hover, .m03-spot:focus-visible { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(16, 32, 56, .18); outline: none; border-color: rgba(255, 255, 255, .75); }
+/* PrimeFaces colore .ui-commandlink en bleu : illisible sur les fonds de couleur */
+a.m03-spot.ui-commandlink, a.m03-spot.ui-commandlink:hover { color: #fff; }
 .m03-spot.is-LIBRE { background: var(--m03-libre); }
 .m03-spot.is-RESERVEE { background: var(--m03-reservee); }
 .m03-spot.is-OCCUPEE { background: var(--m03-occupee); }

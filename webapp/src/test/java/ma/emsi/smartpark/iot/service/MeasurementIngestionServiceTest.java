@@ -129,8 +129,10 @@ class MeasurementIngestionServiceTest {
     }
 
     @Test
-    void incoherenceSignaleeUneSeuleFoisTantQueLOccupationNeChangePas() {
+    void reservationExpireeSousUnVehiculeImmobileEstSignalee() {
+        spotIs(SpotStatus.RESERVEE);
         service.ingest(TOPIC, message(true, 80, Instant.now().minusSeconds(30)));
+        spotIs(SpotStatus.LIBRE);
         service.ingest(TOPIC, message(true, 80, Instant.now()));
 
         verify(incidents, times(1)).reportForSensor(anyLong(), any(), anyLong(), eq(IncidentType.INCONSISTENCY), anyString());

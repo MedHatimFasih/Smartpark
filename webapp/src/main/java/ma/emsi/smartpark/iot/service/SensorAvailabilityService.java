@@ -1,6 +1,7 @@
 package ma.emsi.smartpark.iot.service;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.context.control.ActivateRequestContext;
 import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
@@ -50,6 +51,8 @@ public class SensorAvailabilityService {
     /** Résultat, utile aux tests. */
     public enum Outcome { WENT_OFFLINE, WENT_ONLINE, UNCHANGED, REJECTED }
 
+    /** Message MQTT : pas de requête HTTP, on ouvre donc un contexte de requête (UserContext, lu à la création d'un incident). */
+    @ActivateRequestContext
     public Outcome onAvailability(String topic, String payload) {
         Optional<String> code = MqttTopics.availabilitySensor(topic);
         if (code.isEmpty()) {

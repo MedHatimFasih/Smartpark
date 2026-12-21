@@ -81,6 +81,13 @@ public class PricingServiceImpl implements PricingService {
         return PriceCalculator.quote(rule, category, start, end, occupancy, holidays.isHoliday(start.toLocalDate()), subscriber);
     }
 
+    /** 404 si le parking n'existe pas : sans ce contrôle la règle globale donnerait un prix quand même. */
+    public void requireParking(long parkingId) {
+        if (structure.occupancy(parkingId).isEmpty()) {
+            throw BusinessException.notFound("Parking introuvable");
+        }
+    }
+
     /** Règle du parking valable au début du créneau, sinon règle globale. */
     public PricingRule applicableRule(long parkingId, LocalDateTime at) {
         return rules.findValidAt(parkingId, at)

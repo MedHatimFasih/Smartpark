@@ -6,7 +6,7 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import ma.emsi.smartpark.common.enums.IncidentType;
 
-/** Déclaration d'un incident par un agent ou un gestionnaire. spotId facultatif. */
+/** Déclaration d'un incident par un agent. spotId facultatif. */
 public record IncidentRequest(
         @NotNull @Positive Long parkingId,
         @Positive Long spotId,

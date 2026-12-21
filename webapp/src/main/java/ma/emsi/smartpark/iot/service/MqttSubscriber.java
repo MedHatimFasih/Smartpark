@@ -6,10 +6,12 @@ import jakarta.annotation.Resource;
 import jakarta.ejb.Schedule;
 import jakarta.ejb.Singleton;
 import jakarta.ejb.Startup;
+import jakarta.enterprise.concurrent.ContextService;
 import jakarta.enterprise.concurrent.ManagedExecutorService;
 import jakarta.inject.Inject;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.eclipse.paho.client.mqttv3.IMqttDeliveryToken;
@@ -46,6 +48,12 @@ public class MqttSubscriber implements MqttCallbackExtended {
     @Resource
     private ManagedExecutorService executor;
 
+    @Resource
+    private ContextService contexts;
+
+    /** Traitement d'un message (topic, contenu) dans le contexte de l'application : voir start(). */
+    private BiConsumer<String, String> handler;
+
     private MqttClient client;
 
     @PostConstruct
@@ -54,6 +62,9 @@ public class MqttSubscriber implements MqttCallbackExtended {
             LOG.info("MQTT désactivé (smartpark.mqtt.enabled=false)");
             return;
         }
+        // Paho appelle messageArrived depuis son propre thread, inconnu du serveur. Le contexte de l'application est donc
+        // capturé ici : sans lui, Payara crée les services sans remplir leurs champs @Inject (NullPointerException).
+        handler = contexts.contextualConsumer(this::handle);
         executor.submit(this::connectQuietly);
     }
 
@@ -113,17 +124,19 @@ public class MqttSubscriber implements MqttCallbackExtended {
         byte[] bytes = message.getPayload();
         // Message trop gros : seul le début est décodé (il sera rejeté, voir MeasurementIngestionService)
         String payload = new String(bytes, 0, Math.min(bytes.length, IotSettings.MAX_PAYLOAD_BYTES + 1), StandardCharsets.UTF_8);
-        executor.submit(() -> {
-            try {
-                if (MqttTopics.availabilitySensor(topic).isPresent()) {
-                    availability.onAvailability(topic, payload);
-                } else {
-                    ingestion.ingest(topic, payload);
-                }
-            } catch (RuntimeException e) {
-                LOG.log(Level.WARNING, "Message MQTT non traité sur " + topic, e);
+        executor.submit(() -> handler.accept(topic, payload));
+    }
+
+    private void handle(String topic, String payload) {
+        try {
+            if (MqttTopics.availabilitySensor(topic).isPresent()) {
+                availability.onAvailability(topic, payload);
+            } else {
+                ingestion.ingest(topic, payload);
             }
-        });
+        } catch (RuntimeException e) {
+            LOG.log(Level.WARNING, "Message MQTT non traité sur " + topic, e);
+        }
     }
 
     @Override

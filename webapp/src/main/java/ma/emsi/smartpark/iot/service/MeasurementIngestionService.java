@@ -1,6 +1,7 @@
 package ma.emsi.smartpark.iot.service;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.context.control.ActivateRequestContext;
 import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 import jakarta.json.Json;
@@ -78,6 +79,8 @@ public class MeasurementIngestionService {
         REJECTED
     }
 
+    /** Message MQTT : pas de requête HTTP, on ouvre donc un contexte de requête (UserContext, lu à la création d'un incident). */
+    @ActivateRequestContext
     public Outcome ingest(String topic, String payload) {
         if (payload != null && payload.getBytes(StandardCharsets.UTF_8).length > IotSettings.MAX_PAYLOAD_BYTES) {
             return reject(null, null, topic, payload, RejectReason.OTHER);
@@ -149,22 +152,23 @@ public class MeasurementIngestionService {
         }
         boolean changed = sensor.observe(occupied, measuredAt);
         sensors.flush();
-        detectAnomalies(sensor, spot.get(), occupied, measuredAt, changed);
+        detectAnomalies(sensor, spot.get(), occupied, measuredAt);
         if (changed || backOnline) {
             publish(sensor, spot.get());
         }
         return Outcome.ACCEPTED;
     }
 
-    private void detectAnomalies(Sensor sensor, SpotSummary spot, boolean occupied, LocalDateTime measuredAt, boolean changed) {
+    private void detectAnomalies(Sensor sensor, SpotSummary spot, boolean occupied, LocalDateTime measuredAt) {
         int flips = MqttMessageParser.countFlips(measurements.occupiedSince(sensor.getId(), measuredAt.minusMinutes(1)));
         if (flips > IotSettings.MAX_FLIPS_PER_MINUTE) {
             incidents.reportForSensor(spot.parkingId(), spot.id(), sensor.getId(), IncidentType.SENSOR_ANOMALY,
                     "Capteur " + sensor.getCode() + " : " + flips + " changements d'état en 1 minute (rebond)");
         }
-        // Seulement quand l'occupation change : un incident fermé par le gestionnaire n'est pas recréé toutes les 30 s
+        // À chaque mesure : l'état de la place peut changer sous un véhicule immobile (réservation expirée).
+        // M3 ne recrée pas un incident encore ouvert de même type sur la même place.
         OccupancyPolicy.Verdict verdict = OccupancyPolicy.evaluate(spot.status(), occupied);
-        if (changed && verdict != OccupancyPolicy.Verdict.CONSISTENT) {
+        if (verdict != OccupancyPolicy.Verdict.CONSISTENT) {
             incidents.reportForSensor(spot.parkingId(), spot.id(), sensor.getId(), IncidentType.INCONSISTENCY,
                     OccupancyPolicy.describe(verdict, spot.number(), sensor.getCode()));
         }

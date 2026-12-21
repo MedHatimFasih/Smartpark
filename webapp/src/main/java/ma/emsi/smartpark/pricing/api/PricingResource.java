@@ -53,6 +53,7 @@ public class PricingResource {
                                                                 @QueryParam("end") @NotNull String end) {
         long driverId = guard.currentUserId();
         LocalDateTime from = dateTime(start);
+        pricing.requireParking(parkingId);
         PriceCalculator.Breakdown b = pricing.breakdown(parkingId, category, from, dateTime(end), null, driverId, null);
         return QuoteResponse.of(pricing.applicableRule(parkingId, from).getId(), b);
     }
@@ -74,7 +75,7 @@ public class PricingResource {
     @GET
     @Path("/holidays")
     public List<Holiday> holidays(@QueryParam("from") String from) {
-        return admin.holidays(from == null ? null : LocalDate.parse(from));
+        return admin.holidays(date(from));
     }
 
     @POST
@@ -88,6 +89,17 @@ public class PricingResource {
     public Response deleteHoliday(@PathParam("id") long id) {
         admin.deleteHoliday(id);
         return Response.noContent().build();
+    }
+
+    private static LocalDate date(String text) {
+        if (text == null || text.isBlank()) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(text);
+        } catch (DateTimeParseException e) {
+            throw new BusinessException(400, "VALIDATION_ERROR", "Date invalide : " + text + " (format 2026-12-21)");
+        }
     }
 
     private static LocalDateTime dateTime(String value) {

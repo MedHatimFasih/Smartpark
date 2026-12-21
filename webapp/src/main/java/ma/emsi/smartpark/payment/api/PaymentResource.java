@@ -11,7 +11,9 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.List;
+import ma.emsi.smartpark.common.error.BusinessException;
 import ma.emsi.smartpark.contract.dto.PaymentResult;
 import ma.emsi.smartpark.payment.api.dto.PaymentResponse;
 import ma.emsi.smartpark.payment.service.DriverBillingService;
@@ -38,7 +40,7 @@ public class PaymentResource {
     /** Administrateur ou gestionnaire : paiements de la période (dates ISO, incluses). */
     @GET
     public List<PaymentResponse> list(@QueryParam("from") String from, @QueryParam("to") String to) {
-        return admin.list(from == null ? null : LocalDate.parse(from), to == null ? null : LocalDate.parse(to)).stream()
+        return admin.list(date(from), date(to)).stream()
                 .map(r -> PaymentResponse.of(r.payment(), r.driver() == null ? null : r.driver().getId(), r.parkingId()))
                 .toList();
     }
@@ -65,5 +67,16 @@ public class PaymentResource {
     @Path("/{id}/refund")
     public PaymentResponse refund(@PathParam("id") long id, @Valid RefundRequest request) {
         return PaymentResponse.of(admin.refund(id, request));
+    }
+
+    private static LocalDate date(String text) {
+        if (text == null || text.isBlank()) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(text);
+        } catch (DateTimeParseException e) {
+            throw new BusinessException(400, "VALIDATION_ERROR", "Date invalide : " + text + " (format 2026-12-21)");
+        }
     }
 }
