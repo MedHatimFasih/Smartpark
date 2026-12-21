@@ -20,6 +20,7 @@ import java.util.Map;
 import ma.emsi.smartpark.common.enums.ReservationStatus;
 import ma.emsi.smartpark.common.enums.SpotCategory;
 import ma.emsi.smartpark.common.error.BusinessException;
+import ma.emsi.smartpark.contract.dto.QrCode;
 import ma.emsi.smartpark.reservation.model.Reservation;
 import ma.emsi.smartpark.reservation.model.ReservationHistory;
 import ma.emsi.smartpark.reservation.repository.ReservationLookups.SpotLabel;
@@ -69,7 +70,8 @@ public class ReservationResource {
     public record BookingDto(ReservationDto reservation, List<AlternativeDto> alternatives) {
     }
 
-    public record DetailDto(ReservationDto reservation, List<HistoryDto> history) {
+    /** qr : seulement pour le conducteur ; null si la réservation est finie. */
+    public record DetailDto(ReservationDto reservation, List<HistoryDto> history, QrCode qr) {
     }
 
     @Inject
@@ -103,7 +105,7 @@ public class ReservationResource {
     public DetailDto get(@PathParam("id") long id) {
         Reservation r = service.get(id);
         return new DetailDto(ReservationDto.from(r, service.spotLabels(List.of(r)), service.plates(List.of(r))),
-                service.history(List.of(id)).stream().map(HistoryDto::from).toList());
+                service.history(List.of(id)).stream().map(HistoryDto::from).toList(), service.qr(r).orElse(null));
     }
 
     @DELETE

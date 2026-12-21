@@ -27,8 +27,10 @@ import ma.emsi.smartpark.common.error.BusinessException;
 import ma.emsi.smartpark.contract.NotificationService;
 import ma.emsi.smartpark.contract.ParkingQueryService;
 import ma.emsi.smartpark.contract.PricingService;
+import ma.emsi.smartpark.contract.QrCodeService;
 import ma.emsi.smartpark.contract.UserContext;
 import ma.emsi.smartpark.contract.dto.ParkingSummary;
+import ma.emsi.smartpark.contract.dto.QrCode;
 import ma.emsi.smartpark.contract.dto.Quote;
 import ma.emsi.smartpark.contract.dto.SpotSummary;
 import ma.emsi.smartpark.reservation.model.Reservation;
@@ -88,6 +90,9 @@ public class ReservationService {
 
     @Inject
     private Instance<PricingService> pricing;
+
+    @Inject
+    private QrCodeService qrCodes;
 
     // ---------- recherche et proposition ----------
 
@@ -242,6 +247,12 @@ public class ReservationService {
 
     public List<String> profiles() {
         return lookups.profiles();
+    }
+
+    /** QR Code à présenter (M7) : pour le conducteur de la réservation seulement. */
+    public Optional<QrCode> qr(Reservation reservation) {
+        return userContext.currentRole() == RoleName.DRIVER && reservation.getUserId() == userContext.currentUserId()
+                ? qrCodes.current(reservation.getId()) : Optional.empty();
     }
 
     /** Le conducteur peut encore annuler gratuitement. */

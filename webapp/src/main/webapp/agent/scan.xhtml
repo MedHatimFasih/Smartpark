@@ -1,13 +1,72 @@
 <ui:composition xmlns="http://www.w3.org/1999/xhtml"
                 xmlns:h="jakarta.faces.html" xmlns:ui="jakarta.faces.facelets" xmlns:f="jakarta.faces.core" xmlns:p="http://primefaces.org/ui"
+                xmlns:pt="jakarta.faces.passthrough"
                 template="/WEB-INF/templates/layout.xhtml">
     <ui:param name="pageTitle" value="Scanner un QR"/>
     <ui:define name="head">
         <h:outputStylesheet library="css" name="m07.css"/>
+        <h:outputScript library="vendor" name="html5-qrcode/html5-qrcode.min.js" target="head"/>
+        <h:outputScript library="js" name="m07.js" target="head"/>
     </ui:define>
     <ui:define name="content">
         <h1>Scanner un QR</h1>
-        <p class="todo"><strong>À développer</strong> · M7 · Ahmed · Sprint 5</p>
-        <p>Scan par caméra, saisie manuelle, entrée et sortie.</p>
+        <h:outputText value="Aucun parking ne vous est affecté : demandez à l'administrateur." styleClass="ko" rendered="#{empty scanBean.parkings}"/>
+        <h:panelGroup rendered="#{not empty scanBean.parkings}">
+            <div class="scan-camera">
+                <div id="reader"></div>
+                <button type="button" id="camera-button" onclick="smartparkCamera(this)">Démarrer la caméra</button>
+                <p id="camera-status" role="status" class="scan-hint"></p>
+            </div>
+            <h:form id="scan" styleClass="scan-form">
+                <h:outputLabel for="parking" value="Parking"/>
+                <h:selectOneMenu id="parking" value="#{scanBean.parkingId}">
+                    <f:selectItems value="#{scanBean.parkings}" var="pk" itemValue="#{pk.id}" itemLabel="#{pk.name}"/>
+                </h:selectOneMenu>
+                <h:outputLabel for="token" value="Code du QR (saisie manuelle)"/>
+                <h:inputText id="token" value="#{scanBean.token}" maxlength="300" pt:autocomplete="off" pt:spellcheck="false"/>
+                <h:commandButton id="send" value="Valider le passage" action="#{scanBean.scan}">
+                    <f:ajax execute="@form" render="token :result" onevent="smartparkScanBusy"/>
+                </h:commandButton>
+            </h:form>
+            <h:panelGroup id="result" layout="block" pt:aria-live="assertive">
+                <h:panelGroup layout="block" styleClass="scan-result refused" rendered="#{not empty scanBean.error}">
+                    <strong>#{scanBean.error}</strong>
+                </h:panelGroup>
+                <h:panelGroup layout="block" rendered="#{not empty scanBean.result}"
+                              styleClass="scan-result #{scanBean.paymentRequired ? 'waiting' : 'accepted'}">
+                    <strong>
+                        <h:outputText value="Entrée validée" rendered="#{scanBean.result.outcome().name() eq 'ENTRY'}"/>
+                        <h:outputText value="Sortie validée" rendered="#{scanBean.result.outcome().name() eq 'EXIT'}"/>
+                        <h:outputText value="Paiement à encaisser : #{scanBean.result.due()} DH" rendered="#{scanBean.paymentRequired}"/>
+                    </strong>
+                    <div>Réservation n° #{scanBean.result.reservationId()} · #{scanBean.result.parkingName()} · place #{scanBean.result.spotNumber()}</div>
+                    <div>Entrée : #{scanBean.local(scanBean.result.entryTime())}</div>
+                    <h:panelGroup layout="block" rendered="#{not empty scanBean.result.exitTime()}">
+                        <div>Durée : #{scanBean.duration(scanBean.result.durationMinutes())}</div>
+                        <h:panelGroup layout="block" rendered="#{scanBean.result.lateMinutes() gt 0}">
+                            Dépassement : #{scanBean.duration(scanBean.result.lateMinutes())} · pénalité #{scanBean.result.penalty()} DH
+                        </h:panelGroup>
+                        <div>Montant final : #{scanBean.result.finalAmount()} DH (prix garanti #{scanBean.result.price()} DH)</div>
+                        <h:panelGroup layout="block" rendered="#{not empty scanBean.result.message()}">#{scanBean.result.message()}</h:panelGroup>
+                        <h:panelGroup layout="block" rendered="#{not scanBean.paymentRequired and scanBean.result.due() gt 0}">
+                            Reste à payer par le conducteur dans « Mes paiements » : #{scanBean.result.due()} DH
+                        </h:panelGroup>
+                    </h:panelGroup>
+                </h:panelGroup>
+                <h:form id="payment" styleClass="scan-form" rendered="#{scanBean.paymentRequired}">
+                    <h:outputLabel for="card" value="Carte de test"/>
+                    <h:inputText id="card" value="#{scanBean.cardNumber}" maxlength="23" pt:inputmode="numeric" pt:autocomplete="off"
+                                 pt:placeholder="4242 4242 4242 4242"/>
+                    <div class="scan-actions">
+                        <h:commandButton id="pay" value="Encaisser et ouvrir" action="#{scanBean.pay}">
+                            <f:ajax execute="@form" render=":scan:token :result" onevent="smartparkScanBusy"/>
+                        </h:commandButton>
+                        <h:commandButton id="later" value="Laisser sortir, payer plus tard" action="#{scanBean.payLater}">
+                            <f:ajax execute="@form" render=":scan:token :result" onevent="smartparkScanBusy"/>
+                        </h:commandButton>
+                    </div>
+                </h:form>
+            </h:panelGroup>
+        </h:panelGroup>
     </ui:define>
 </ui:composition>

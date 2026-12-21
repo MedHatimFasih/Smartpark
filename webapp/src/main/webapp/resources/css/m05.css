@@ -20,6 +20,9 @@ button.secondary, input.secondary { background: #fff; color: var(--teal); border
 .resa-head { display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
 .resa-meta { color: #4a5563; font-size: .9rem; margin: .2rem 0; }
 .badge { padding: 0 .5rem; border-radius: 999px; background: var(--pale); border: 1px solid var(--line); font-size: .85rem; }
+.qr { display: grid; gap: .2rem; justify-items: start; margin: .5rem 0; }
+.qr code { overflow-wrap: anywhere; font-size: .85rem; }
+.qr img { max-width: 100%; height: auto; }
 .history { margin: .3rem 0; padding-left: 1.2rem; font-size: .9rem; }
 details { margin: .3rem 0 .5rem; }
 .filters { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; margin-bottom: 1rem; }

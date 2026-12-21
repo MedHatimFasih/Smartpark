@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import ma.emsi.smartpark.common.enums.ReservationStatus;
 import ma.emsi.smartpark.common.error.BusinessException;
+import ma.emsi.smartpark.contract.dto.QrCode;
 import ma.emsi.smartpark.reservation.model.Reservation;
 import ma.emsi.smartpark.reservation.model.ReservationHistory;
 import ma.emsi.smartpark.reservation.repository.ReservationLookups.SpotLabel;
@@ -37,8 +38,10 @@ public class ReservationsBean implements Serializable {
         private final BigDecimal price;
         private final boolean cancellable;
         private final List<String> history;
+        private final String qrImage;
+        private final String qrToken;
 
-        Row(Reservation r, SpotLabel spot, String plate, List<String> history, boolean cancellable) {
+        Row(Reservation r, SpotLabel spot, String plate, List<String> history, boolean cancellable, QrCode qr) {
             this.id = r.getId();
             this.start = ReservationService.local(r.getStartTime());
             this.end = ReservationService.local(r.getEndTime());
@@ -48,6 +51,8 @@ public class ReservationsBean implements Serializable {
             this.price = ReservationService.price(r.getGuaranteedPrice());
             this.cancellable = cancellable;
             this.history = history;
+            this.qrImage = qr == null ? null : qr.image();
+            this.qrToken = qr == null ? null : qr.token();
         }
 
         public long getId() { return id; }
@@ -59,6 +64,8 @@ public class ReservationsBean implements Serializable {
         public BigDecimal getPrice() { return price; }
         public boolean isCancellable() { return cancellable; }
         public List<String> getHistory() { return history; }
+        public String getQrImage() { return qrImage; }
+        public String getQrToken() { return qrToken; }
     }
 
     @Inject
@@ -75,7 +82,7 @@ public class ReservationsBean implements Serializable {
                 .collect(Collectors.groupingBy(ReservationHistory::getReservationId,
                         Collectors.mapping(ReservationsBean::describe, Collectors.toList())));
         rows = list.stream().map(r -> new Row(r, spots.get(r.getSpotId()), plates.get(r.getVehicleId()),
-                history.getOrDefault(r.getId(), List.of()), service.cancellable(r))).toList();
+                history.getOrDefault(r.getId(), List.of()), service.cancellable(r), service.qr(r).orElse(null))).toList();
     }
 
     private static String describe(ReservationHistory h) {

@@ -44,6 +44,14 @@ public class BillingLookup {
         return rows.stream().map(r -> toInfo((Object[]) r)).findFirst();
     }
 
+    /** Pénalité de retard d'une sortie terminée (M7), 0 si aucune. */
+    public BigDecimal exitPenalty(long reservationId) {
+        List<?> rows = em.createNativeQuery("SELECT penalty FROM parking_session WHERE reservation_id = ?1 AND exit_time IS NOT NULL")
+                .setParameter(1, reservationId)
+                .getResultList();
+        return rows.isEmpty() ? BigDecimal.ZERO : (BigDecimal) rows.get(0);
+    }
+
     /** Verrou sur la réservation : un seul paiement à la fois. */
     public void lockReservation(long reservationId) {
         em.createNativeQuery("SELECT id FROM reservation WHERE id = ?1 FOR UPDATE")

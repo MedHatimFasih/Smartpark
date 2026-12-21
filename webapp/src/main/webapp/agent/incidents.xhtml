@@ -1,13 +1,49 @@
 <ui:composition xmlns="http://www.w3.org/1999/xhtml"
                 xmlns:h="jakarta.faces.html" xmlns:ui="jakarta.faces.facelets" xmlns:f="jakarta.faces.core" xmlns:p="http://primefaces.org/ui"
+                xmlns:pt="jakarta.faces.passthrough"
                 template="/WEB-INF/templates/layout.xhtml">
-    <ui:param name="pageTitle" value="Déclarer un incident"/>
+    <!-- Bean de M3 : mêmes règles que la page du gestionnaire, limitées aux parkings de l'agent -->
+    <ui:param name="pageTitle" value="Incidents"/>
     <ui:define name="head">
         <h:outputStylesheet library="css" name="m07.css"/>
+        <h:outputScript library="js" name="m07.js" target="head"/>
     </ui:define>
     <ui:define name="content">
         <h1>Déclarer un incident</h1>
-        <p class="todo"><strong>À développer</strong> · M7 · Ahmed · Sprint 5</p>
-        <p>Déclaration d'incident.</p>
+        <h:form id="report" styleClass="scan-form">
+            <h:messages id="messages" infoClass="ok" errorClass="ko" rendered="#{facesContext.postback}"/>
+            <h:outputLabel for="parking" value="Parking"/>
+            <h:selectOneMenu id="parking" value="#{incidentBean.draft.parkingId}">
+                <f:selectItems value="#{incidentBean.parkings}" var="pk" itemValue="#{pk.id}" itemLabel="#{pk.name}"/>
+            </h:selectOneMenu>
+            <h:outputLabel for="type" value="Type"/>
+            <h:selectOneMenu id="type" value="#{incidentBean.draft.type}">
+                <f:selectItems value="#{incidentBean.types}" var="t" itemValue="#{t}" itemLabel="#{m03['incident.type.'.concat(t)]}"/>
+            </h:selectOneMenu>
+            <h:outputLabel for="spot" value="Place (facultatif)"/>
+            <h:inputText id="spot" value="#{incidentBean.draft.spotNumber}" maxlength="10"/>
+            <h:outputLabel for="description" value="Description"/>
+            <h:inputTextarea id="description" value="#{incidentBean.draft.description}" rows="3" pt:maxlength="500"
+                             required="true" requiredMessage="Décrivez l'incident"/>
+            <h:commandButton id="send" value="Envoyer au gestionnaire" action="#{incidentBean.report}">
+                <f:ajax execute="@form" render="@form :incidents" onevent="smartparkScanBusy"/>
+            </h:commandButton>
+        </h:form>
+        <h2>Incidents non résolus de mes parkings</h2>
+        <h:panelGroup id="incidents" layout="block">
+            <h:outputText value="Aucun incident en cours." rendered="#{empty incidentBean.incidents}"/>
+            <ul class="scan-incidents">
+                <ui:repeat value="#{incidentBean.incidents}" var="i">
+                    <li>
+                        <strong>#{m03['incident.type.'.concat(i.type)]}</strong> · #{m03['incident.status.'.concat(i.status)]}
+                        <div>#{i.description}</div>
+                        <div class="scan-hint">
+                            #{scanBean.local(i.createdAt)} · #{i.parking.name}
+                            <h:outputText value=" · place #{i.spot.number}" rendered="#{not empty i.spot}"/>
+                        </div>
+                    </li>
+                </ui:repeat>
+            </ul>
+        </h:panelGroup>
     </ui:define>
 </ui:composition>

@@ -22,6 +22,15 @@
                         </div>
                         <div>Du #{r.start} au #{r.end}</div>
                         <div class="resa-meta">Véhicule #{r.plate} · Prix garanti #{r.price} DH</div>
+                        <h:panelGroup layout="block" styleClass="qr" rendered="#{not empty r.qrImage}">
+                            <strong>#{r.status eq 'CONFIRMEE' ? "QR Code d'entrée" : 'QR Code de sortie'}</strong>
+                            <img src="#{r.qrImage}" width="260" height="260"
+                                 alt="#{r.status eq 'CONFIRMEE' ? &quot;QR Code d'entrée&quot; : 'QR Code de sortie'}"/>
+                            <span class="resa-meta">À présenter à l'agent, une seule fois. Si la caméra ne lit pas, donnez ce code :</span>
+                            <code>#{r.qrToken}</code>
+                            <h:outputText styleClass="resa-meta" rendered="#{r.status eq 'CONFIRMEE'}"
+                                          value="Valable de 15 min avant à 15 min après le début. Après l'entrée, rechargez cette page pour voir le QR de sortie."/>
+                        </h:panelGroup>
                         <details>
                             <summary>Historique</summary>
                             <ul class="history">

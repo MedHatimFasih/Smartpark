@@ -56,26 +56,18 @@ public class DriverBillingService {
     @Inject
     private AccessGuard guard;
 
-    /** Réservations du conducteur connecté sans paiement réussi, avec le nombre de tentatives refusées. */
+    /** Ce que le conducteur connecté doit encore payer, avec le nombre de tentatives refusées. */
     @Transactional(Transactional.TxType.SUPPORTS)
     public List<PayableReservation> payable() {
         guard.requireRole(RoleName.DRIVER);
         return lookup.reservationsOfUser(guard.currentUserId()).stream()
                 .filter(r -> PAYABLE_STATUSES.contains(r.status()))
-                .map(r -> {
-                    List<Payment> charges = payments.findCharges(r.id(), PaymentPurpose.RESERVATION);
-                    if (charges.stream().anyMatch(Payment::isRefundableCharge)) {
-                        return null;
-                    }
-                    int failed = (int) charges.stream().filter(p -> p.getStatus() == PaymentStatus.FAILED).count();
-                    return new PayableReservation(r.id(), r.parkingName() + " – place " + r.spotNumber(), r.start(), r.end(),
-                            r.price(), failed);
-                })
+                .map(this::nextDue)
                 .filter(java.util.Objects::nonNull)
                 .toList();
     }
 
-    /** Paie le prix garanti d'une réservation du conducteur connecté. */
+    /** Paie le prix garanti d'une réservation du conducteur connecté, ou sa pénalité de retard si le prix est réglé. */
     public PaymentResult pay(PayRequest request) {
         validator.validate(request);
         guard.requireRole(RoleName.DRIVER);
@@ -88,7 +80,34 @@ public class DriverBillingService {
         if (!PAYABLE_STATUSES.contains(reservation.status())) {
             throw BusinessException.conflict("RESERVATION_NOT_PAYABLE", "Cette réservation ne peut plus être payée");
         }
+        BigDecimal penalty = lookup.exitPenalty(reservation.id());
+        if (penalty.signum() > 0 && isPaid(reservation.id(), PaymentPurpose.RESERVATION)) {
+            return processor.chargeReservation(reservation, PaymentPurpose.EXIT, penalty, request.cardNumber());
+        }
         return processor.chargeReservation(reservation, PaymentPurpose.RESERVATION, reservation.price(), request.cardNumber());
+    }
+
+    /** Prix garanti, puis pénalité de retard laissée à payer à la sortie (M7) ; null si tout est réglé. */
+    private PayableReservation nextDue(ReservationInfo r) {
+        String label = r.parkingName() + " – place " + r.spotNumber();
+        if (!isPaid(r.id(), PaymentPurpose.RESERVATION)) {
+            return new PayableReservation(r.id(), label, r.start(), r.end(), r.price(), failures(r.id(), PaymentPurpose.RESERVATION));
+        }
+        BigDecimal penalty = lookup.exitPenalty(r.id());
+        if (penalty.signum() == 0 || isPaid(r.id(), PaymentPurpose.EXIT)) {
+            return null;
+        }
+        return new PayableReservation(r.id(), label + " – pénalité de retard", r.start(), r.end(), penalty,
+                failures(r.id(), PaymentPurpose.EXIT));
+    }
+
+    private boolean isPaid(long reservationId, PaymentPurpose purpose) {
+        return payments.findCharges(reservationId, purpose).stream().anyMatch(Payment::isRefundableCharge);
+    }
+
+    private int failures(long reservationId, PaymentPurpose purpose) {
+        return (int) payments.findCharges(reservationId, purpose).stream()
+                .filter(p -> p.getStatus() == PaymentStatus.FAILED).count();
     }
 
     /** Toutes les lignes de paiement du conducteur connecté (réservations et abonnements). */
