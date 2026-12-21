@@ -1,0 +1,59 @@
+@startuml 01a-cas-utilisation-conducteur-agent
+!include style.iuml
+title SmartPark - Cas d'utilisation : visiteur, conducteur et agent
+left to right direction
+actor Visiteur as V
+actor Conducteur as C
+actor Agent as G
+rectangle SmartPark {
+  package "M1 Authentification" #E3F2FD {
+    usecase "S'inscrire" as U1
+    usecase "Se connecter" as U2
+    usecase "Réinitialiser son mot de passe" as U3
+    usecase "Gérer son profil et ses véhicules" as U4
+  }
+  package "M5 Réservation" #F3E5F5 {
+    usecase "Rechercher un parking" as U10
+    usecase "Réserver une place" as U11
+    usecase "Annuler une réservation" as U13
+    usecase "Attribuer la meilleure place" as U12
+    usecase "Calculer un devis (M6)" as U82
+  }
+  package "M8 Paiement" #FCE4EC {
+    usecase "Payer (simulé)" as U30
+    usecase "Télécharger une facture" as U31
+    usecase "Souscrire un abonnement" as U32
+  }
+  package "M9 Notifications" #ECEFF1 {
+    usecase "Recevoir ses notifications" as U40
+    usecase "Gérer ses parkings favoris" as U42
+  }
+  package "M7 Entrées et sorties" #FFF3E0 {
+    usecase "Valider une entrée ou une sortie" as U21
+    usecase "Contrôler le QR Code" as U22
+    usecase "Refuser l'accès et\ncréer un incident" as U23
+  }
+  package "M3 Places" #E8F5E9 {
+    usecase "Déclarer un incident" as U62
+  }
+}
+V --> U1
+V --> U2
+V --> U3
+C --> U4
+C --> U10
+C --> U11
+C --> U13
+C --> U30
+C --> U31
+C --> U32
+C --> U40
+C --> U42
+C --> U21 : présente son QR Code
+G --> U21
+G --> U62
+U11 ..> U12 : <<include>>
+U11 ..> U82 : <<include>>
+U21 ..> U22 : <<include>>
+U21 <.. U23 : <<extend>>
+@enduml

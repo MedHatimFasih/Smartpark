@@ -1,0 +1,55 @@
+@startuml 01b-cas-utilisation-gestion
+!include style.iuml
+title SmartPark - Cas d'utilisation : gestionnaire, administrateur et simulateur
+left to right direction
+actor Administrateur as A
+actor Gestionnaire as M
+actor "Simulateur IoT" as IOT <<système>>
+rectangle SmartPark {
+  package "Administrateur seulement (M1, M2, M6)" #E3F2FD {
+    usecase "Gérer les comptes du personnel" as U5
+    usecase "Consulter le journal d'audit" as U6
+    usecase "Créer un parking et\naffecter le personnel" as U50
+    usecase "Gérer le tarif global\net les jours fériés" as U81
+  }
+  package "M2 Parkings" #E8F5E9 {
+    usecase "Gérer ses parkings et ses zones" as U51
+  }
+  package "M3 Places" #E8F5E9 {
+    usecase "Suivre les places en temps réel" as U60
+    usecase "Mettre une place en maintenance" as U61
+    usecase "Déclarer et traiter un incident" as U63
+  }
+  package "M6 Tarification" #FCE4EC {
+    usecase "Gérer les tarifs de ses parkings" as U80
+  }
+  package "M8 Paiement" #FCE4EC {
+    usecase "Rembourser un paiement" as U33
+  }
+  package "M9 Alertes" #ECEFF1 {
+    usecase "Traiter et régler les alertes" as U41
+  }
+  package "M10 Tableau de bord" #F3E5F5 {
+    usecase "Consulter les indicateurs\net exporter en CSV" as U90
+  }
+  package "M4 Capteurs" #FFF8E1 {
+    usecase "Associer un capteur à une place" as U70
+    usecase "Envoyer une mesure" as U71
+  }
+}
+A --> U5
+A --> U6
+A --> U50
+A --> U81
+A -|> M
+M --> U51
+M --> U60
+M --> U61
+M --> U63
+M --> U80
+M --> U33
+M --> U41
+M --> U90
+M --> U70
+IOT --> U71
+@enduml

@@ -1,0 +1,148 @@
+@startuml 03-classes-services
+!include style.iuml
+title SmartPark - Diagramme de classes : services, contrats et DTO (réservation et accès)
+
+package "reservation (M5, Ahmed)" #F3E5F5 {
+  class ReserveBean <<bean Faces>> {
+    propose() : String
+    confirm() : String
+  }
+  class ReservationResource <<API REST>> {
+    create(key, CreateRequest) : Response
+    extend(id, ExtendRequest) : DetailDto
+    cancel(id, reason) : Response
+  }
+  class ReservationService {
+    searchParkings(...) : List<ParkingSummary>
+    propose(ReservationRequest) : List<Scored>
+    reserve(ReservationRequest, key) : Booking
+    extend(id, end) : Reservation
+    cancel(id, reason) : void
+    expireOverdue() : int
+  }
+  class ScoringService {
+    {static} rank(candidates, category, weights) : List<Scored>
+  }
+  class ReservationRepository
+  class ReservationRequest <<DTO>> {
+    vehicleId, parkingId : Long
+    start, end : LocalDateTime
+    latitude, longitude : Double
+    profile : String
+    radiusMeters : Integer
+  }
+  class Booking <<DTO>> {
+    reservation : Reservation
+    alternatives : List<Scored>
+    replayed : boolean
+  }
+}
+package "access (M7, Ahmed)" #E3F2FD {
+  class ScanBean <<bean Faces>>
+  class AccessResource <<API REST>> {
+    pass(id, direction, ScanBody) : Response
+  }
+  class AccessService {
+    scan(ScanRequest) : PassageResult
+  }
+  class PassageService {
+    pass(ScanRequest, agentId) : PassageResult
+  }
+  class QrSigner {
+    verify(token) : Optional<Payload>
+  }
+  class RefusalRecorder {
+    record(parkingId, agentId, refused) : void
+  }
+  class ScanRequest <<DTO>> {
+    parkingId, reservationId : Long
+    token, cardNumber : String
+    expected : Direction
+    payLater : boolean
+  }
+  class PassageResult <<DTO>> {
+    outcome : Outcome
+    durationMinutes, lateMinutes : Long
+    price, penalty, due : BigDecimal
+  }
+}
+package "contract : interfaces entre modules" #FFFDE7 {
+  interface ParkingQueryService {
+    findNearby(...) : List<ParkingSummary>
+    findSpots(parkingId) : List<SpotSummary>
+  }
+  interface PricingService {
+    quote(...) : Quote
+    latePenalty(...) : BigDecimal
+    noShowPenalty(ruleId) : BigDecimal
+  }
+  interface PaymentService {
+    charge(reservationId, amount, card) : PaymentResult
+    chargeNoShow(...) : PaymentResult
+  }
+  interface SpotStateService {
+    changeStatus(spotId, target, source, reason) : void
+  }
+  interface IncidentService {
+    report(...) : long
+  }
+  interface NotificationService {
+    notifyUser(userId, type, title, message) : void
+  }
+  interface QrCodeService {
+    current(reservationId) : Optional<QrCode>
+  }
+  interface ReservationAccessService {
+    lock(id) : Optional<ReservationAccess>
+    enter(id, agentId) : void
+    exit(id, agentId, reason) : void
+  }
+}
+package "Implémentations" #E8F5E9 {
+  class "ParkingQueryServiceImpl (M2)" as I2
+  class "SpotStateServiceImpl (M3)" as I3
+  class "IncidentServiceImpl (M3)" as I3b
+  class "PricingServiceImpl (M6)" as I6
+  class "PaymentServiceImpl (M8)" as I8
+  interface PaymentGateway {
+    authorize(card, amount) : Response
+  }
+  class SimulatedPaymentGateway
+  class "NotificationServiceImpl (M9)" as I9
+  class "QrCodeServiceImpl (M7)" as I7
+  class "ReservationAccessServiceImpl (M5)" as I5
+}
+ReserveBean --> ReservationService
+ReservationResource --> ReservationService
+ReservationService --> ReservationRepository
+ReservationService ..> ScoringService
+ReservationService ..> ReservationRequest
+ReservationService ..> Booking
+PassageService ..> ScanRequest
+PassageService ..> PassageResult
+ScanBean --> AccessService
+AccessResource --> AccessService
+AccessService --> PassageService
+AccessService --> RefusalRecorder
+PassageService --> QrSigner
+ReservationService --> ParkingQueryService
+ReservationService --> PricingService
+ReservationService --> PaymentService
+ReservationService --> NotificationService
+ReservationService --> QrCodeService
+PassageService --> ReservationAccessService
+PassageService --> PricingService
+PassageService --> PaymentService
+PassageService --> SpotStateService
+RefusalRecorder --> IncidentService
+ParkingQueryService <|.. I2
+SpotStateService <|.. I3
+IncidentService <|.. I3b
+PricingService <|.. I6
+PaymentService <|.. I8
+NotificationService <|.. I9
+QrCodeService <|.. I7
+ReservationAccessService <|.. I5
+I8 ..> PaymentGateway
+PaymentGateway <|.. SimulatedPaymentGateway
+@enduml

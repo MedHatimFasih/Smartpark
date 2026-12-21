@@ -1,0 +1,24 @@
+@startuml 07-etats-place
+!include style.iuml
+title SmartPark - Diagramme d'états : une place de parking
+hide empty description
+state LIBRE
+state RESERVEE
+state OCCUPEE
+state INDISPONIBLE
+[*] --> LIBRE : création
+LIBRE --> RESERVEE : réservation
+RESERVEE --> LIBRE : annulation ou expiration
+RESERVEE --> OCCUPEE : entrée (QR)
+OCCUPEE --> LIBRE : sortie validée (QR)
+LIBRE --> INDISPONIBLE : maintenance [gestionnaire]
+INDISPONIBLE --> LIBRE : remise en service [gestionnaire]
+LIBRE --> [*] : suppression
+INDISPONIBLE --> [*] : suppression
+legend bottom
+  Toute autre transition est refusée (409 INVALID_TRANSITION).
+  Un capteur ne change jamais l'état : une mesure contraire crée un incident.
+  Version actuelle : la place passe à RESERVEE au moment de l'entrée, juste avant OCCUPEE.
+  Avant l'entrée, c'est le créneau de la réservation qui protège la place.
+endlegend
+@enduml

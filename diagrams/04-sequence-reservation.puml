@@ -1,0 +1,52 @@
+@startuml 04-sequence-reservation
+!include style.iuml
+title SmartPark - Diagramme de séquence : réserver une place
+autonumber
+actor Conducteur as C
+boundary "reserve.xhtml\n+ ReserveBean" as P
+control ReservationService as R
+participant "ParkingQueryService\n(M2)" as K
+participant "PricingService\n(M6)" as T
+participant ScoringService as S
+database MySQL as D
+participant "NotificationService\n(M9)" as N
+
+C -> P : choisit véhicule, créneau et profil
+P -> R : propose(demande)
+R -> K : findNearby() ou findById(), puis findSpots()
+K --> R : parkings et places
+R -> D : places déjà réservées sur le créneau
+R -> T : quote() par parking et catégorie
+T --> R : prix garanti
+R -> S : rank(candidats, catégorie, poids)
+S --> R : places classées par score
+R --> P : meilleure place et devis
+C -> P : clique « Confirmer »
+P -> R : reserve(demande, clé d'idempotence)
+group Une seule transaction
+  R -> D : enregistre la clé d'idempotence
+  alt clé déjà utilisée (double clic)
+    R --> P : même réservation que la première fois
+  else nouvelle demande
+    R -> D : verrouille le véhicule,\nvérifie qu'il est libre sur le créneau
+    R -> R : reclasse les places (mêmes étapes 3 à 9)
+    loop 3 essais au plus, de la meilleure place à la suivante
+      R -> D : SELECT ... FOR UPDATE (place)
+      R -> D : cherche un chevauchement
+    end
+    alt une place est libre
+      R -> D : INSERT réservation CONFIRMEE + historique
+      R -> N : notifyUser(RESERVATION_CONFIRMED)
+      R --> P : réservation et 2 autres places possibles
+    else aucune place libre
+      R --> P : erreur 409 NO_SPOT ou SPOT_TAKEN,\nrien n'est enregistré
+    end
+  end
+end
+opt transaction validée
+  N -> D : enregistre la notification
+  N ->> C : notification en direct (WebSocket)
+end
+P --> C : place, prix et réservation, ou message d'erreur
+note over C, P : Le QR Code d'entrée est affiché dans « Mes réservations ».
+@enduml

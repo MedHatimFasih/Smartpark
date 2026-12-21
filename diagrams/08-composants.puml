@@ -1,0 +1,43 @@
+@startuml 08-composants
+!include style.iuml
+title SmartPark - Diagramme de composants
+skinparam componentStyle uml2
+node "Navigateur" as NAV {
+  [Pages HTML\nLeaflet, html5-qrcode] as UI
+}
+[Client de l'API\n(Swagger, Postman)] as CLI
+package "smartpark.war" {
+  package "Présentation" #E3F2FD {
+    [Pages Faces\net beans CDI] as WEB
+    [API REST\n/api (JAX-RS)] as API
+    [Points WebSocket] as WS
+  }
+  package "Métier" #E8F5E9 {
+    [Services M1 à M10] as SVC
+    [Contrats\n(package contract)] as CON
+    [Tâches planifiées] as JOB
+  }
+  package "Accès externe" #FFF8E1 {
+    [Dépôts JPA] as DAO
+    [Abonné MQTT] as SUB
+    [PaymentGateway\nsimulé] as PAY
+  }
+}
+[Simulateur IoT\n(iot-simulator)] as SIM
+[Broker Mosquitto] as MQ
+database "MySQL 8" as DB
+UI --> WEB : HTTP
+UI <--> WS : WebSocket
+CLI --> API : HTTP + JSON, JWT
+WEB --> SVC
+API --> SVC
+SVC --> CON : entre modules
+SVC --> WS : événements
+JOB --> SVC
+SVC --> DAO
+SVC --> PAY
+SUB --> SVC : mesures
+DAO --> DB : JDBC
+SIM --> MQ : publie (QoS 1)
+MQ --> SUB : MQTT
+@enduml

@@ -1,0 +1,52 @@
+@startuml 05-sequence-validation-qr
+!include style.iuml
+title SmartPark - Diagramme de séquence : valider un QR Code
+autonumber
+actor Agent as G
+boundary "scan.xhtml\n+ ScanBean" as P
+control AccessService as A
+control PassageService as S
+participant QrSigner as Q
+database MySQL as D
+participant "SpotStateService\n(M3)" as Z
+participant "PricingService (M6)\nPaymentService (M8)" as M
+participant "IncidentService\n(M3)" as I
+participant "Alertes\ngestionnaire (M9)" as N
+
+G -> P : scanne le QR Code ou saisit le code
+P -> A : scan(parking, jeton)
+A -> A : vérifie le rôle AGENT et son parking
+A -> S : pass(demande, agent)
+S -> Q : verify(jeton)
+Q --> S : contenu si la signature HMAC-SHA256 est bonne
+S -> D : verrouille la réservation et le code unique
+S -> S : contrôles : parking, sens, déjà utilisé,\nstatut, expiration, heure d'entrée
+alt QR Code refusé
+  S --> A : AccessRefused (transaction annulée)
+  A -> D : journal d'audit ACCESS_REFUSED\n(nouvelle transaction)
+  opt sauf « mauvais sens » et « trop tôt »
+    A -> I : report(UNAUTHORIZED_ACCESS)
+    I ->> N : incident créé : alerte en direct
+  end
+else entrée
+  S -> Z : LIBRE vers RESERVEE, puis OCCUPEE
+  S -> D : ouvre la session, marque le QR utilisé,\nréservation EN_COURS
+  S --> A : entrée validée, numéro de place
+else sortie
+  S -> M : latePenalty(retard)
+  M --> S : pénalité
+  opt l'agent encaisse par carte
+    S -> M : charge(prix restant), puis charge(pénalité)
+    M --> S : accepté ou refusé
+  end
+  alt il reste à payer et l'agent n'a pas choisi « payer plus tard »
+    S --> A : PAYMENT_REQUIRED, sortie non enregistrée
+  else payé, ou paiement plus tard
+    S -> D : ferme la session, marque le QR utilisé,\nréservation TERMINEE
+    S -> Z : OCCUPEE vers LIBRE
+    S --> A : sortie validée, durée et montant
+  end
+end
+A --> P : passage validé, reste à payer ou message du refus
+P --> G : résultat à l'écran
+@enduml

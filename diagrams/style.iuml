@@ -1,0 +1,9 @@
+' Style commun. smetana : pas besoin d'installer Graphviz.
+!pragma layout smetana
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam backgroundColor white
+skinparam ArrowColor #37474F
+skinparam roundcorner 6
+skinparam packageStyle rectangle
+hide empty members

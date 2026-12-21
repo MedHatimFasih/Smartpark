@@ -1,0 +1,175 @@
+@startuml 02-classes-entites
+!include style.iuml
+title SmartPark - Diagramme de classes : entités métier
+hide methods
+hide circle
+
+package "Identité (M1)" #E3F2FD {
+  class User {
+    email : String {unique}
+    passwordHash : String
+    fullName : String
+    phone : String
+    enabled : boolean
+    failedLogins : int
+    lockedUntil : LocalDateTime
+  }
+  class Role {
+    name : RoleName
+  }
+  class Vehicle {
+    plate : String {unique}
+    category : SpotCategory
+    brand : String
+  }
+  class AuditLog {
+    action : String
+    result : String
+    createdAt : LocalDateTime
+  }
+}
+package "Parkings et places (M2, M3)" #E8F5E9 {
+  class Parking {
+    name : String
+    address : String
+    latitude : BigDecimal
+    longitude : BigDecimal
+    openingHours : JSON
+    active : boolean
+    version : int
+  }
+  class ParkingStaff {
+    staffRole : StaffRole
+  }
+  class ParkingZone {
+    code : String
+    label : String
+    floor : int
+  }
+  class Spot {
+    number : String
+    category : SpotCategory
+    status : SpotStatus
+    walkingMeters : int
+    version : int
+  }
+  class SpotStatusHistory {
+    oldStatus : SpotStatus
+    newStatus : SpotStatus
+    source : StatusSource
+    changedAt : LocalDateTime
+  }
+  class Incident {
+    type : IncidentType
+    status : IncidentStatus
+    description : String
+    resolution : String
+  }
+}
+package "Capteurs (M4)" #FFF8E1 {
+  class Sensor {
+    code : String {unique}
+    status : SensorStatus
+    battery : Integer
+    lastSeenAt : LocalDateTime
+  }
+  class SensorMeasurement {
+    occupied : boolean
+    battery : Integer
+    measuredAt : LocalDateTime
+  }
+}
+package "Réservation et accès (M5, M7)" #F3E5F5 {
+  class Reservation {
+    startTime : LocalDateTime
+    endTime : LocalDateTime
+    status : ReservationStatus
+    guaranteedPrice : BigDecimal
+    version : int
+  }
+  class ReservationHistory {
+    status : ReservationStatus
+    reason : String
+    changedAt : LocalDateTime
+  }
+  class ParkingSession {
+    entryTime : LocalDateTime
+    exitTime : LocalDateTime
+    penalty : BigDecimal
+    finalAmount : BigDecimal
+  }
+  class QrToken <<table>> {
+    direction : Direction
+    nonce : String {unique}
+    expiresAt : LocalDateTime
+    usedAt : LocalDateTime
+  }
+}
+package "Tarifs et paiement (M6, M8)" #FCE4EC {
+  class PricingRule {
+    version : int
+    validFrom : LocalDateTime
+    validTo : LocalDateTime
+    rates, factors, discounts : BigDecimal
+    noShowPenalty : BigDecimal
+  }
+  class Payment {
+    type : PaymentType
+    purpose : PaymentPurpose
+    status : PaymentStatus
+    amount : BigDecimal
+    attempt : int
+    parentPaymentId : Long
+  }
+  class Invoice {
+    number : String {unique}
+    total : BigDecimal
+    issuedAt : LocalDateTime
+  }
+  class Subscription {
+    plan : String
+    startDate : LocalDate
+    endDate : LocalDate
+    status : SubscriptionStatus
+  }
+}
+package "Notifications (M9)" #ECEFF1 {
+  class Notification {
+    type : NotificationType
+    severity : AlertSeverity {alertes}
+    title : String
+    message : String
+    read : boolean
+  }
+}
+
+Role "1" -- "0..*" User
+User "1" -- "0..*" Vehicle
+User "0..1" -- "0..*" AuditLog
+User "1" -- "0..*" ParkingStaff
+User "1" -- "0..*" Subscription
+User "1" -- "0..*" Notification
+User "1" -- "0..*" Reservation
+Parking "1" -- "0..*" ParkingStaff
+Parking *-- "1..*" ParkingZone
+Parking "0..1" -- "0..*" PricingRule
+Parking "1" -- "0..*" Incident
+ParkingZone *-- "0..*" Spot
+Spot "1" -- "0..*" SpotStatusHistory
+Spot "0..1" -- "0..1" Sensor
+Spot "1" -- "0..*" Reservation
+Sensor *-- "0..*" SensorMeasurement
+Vehicle "1" -- "0..*" Reservation
+PricingRule "1" -- "0..*" Reservation
+Reservation *-- "0..*" ReservationHistory
+Reservation "1" -- "0..1" ParkingSession
+Reservation *-- "0..2" QrToken
+Reservation "0..1" -- "0..*" Payment
+Subscription "0..1" -- "0..*" Payment
+Payment "1" -- "0..1" Invoice
+Incident "0..1" -- "0..*" Notification
+legend bottom
+  QrToken est une table sans classe JPA. Notification regroupe Notification (conducteur) et ManagerAlert (gestionnaire), sur la même table.
+  PricingRule : les 4 tarifs, 7 coefficients et 3 réductions sont résumés par rates, factors et discounts.
+endlegend
+@enduml

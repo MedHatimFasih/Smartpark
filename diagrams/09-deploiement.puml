@@ -1,0 +1,31 @@
+@startuml 09-deploiement
+!include style.iuml
+title SmartPark - Diagramme de déploiement (installation actuelle, sur un seul PC)
+node "Poste de l'utilisateur" as CLIENT {
+  artifact "Navigateur web" as NAV
+}
+node "PC Windows" as PC {
+  node "Java 21" as JVM {
+    node "Payara Server 6" as PAY {
+      artifact "smartpark.war" as WAR
+    }
+  }
+  node "Mosquitto\n(127.0.0.1 seulement)" as MQ
+  node "MySQL 8" as SQL {
+    database "smartpark" as DB
+  }
+  node "Java 21 " as JVM2 {
+    artifact "iot-simulator" as SIM
+  }
+}
+cloud "OpenStreetMap" as OSM
+NAV --> WAR : HTTP et WebSocket, port 8080
+NAV --> OSM : HTTPS, fonds de carte
+WAR --> DB : JDBC, port 3306
+WAR --> MQ : MQTT, port 1883
+SIM --> MQ : MQTT, port 1883
+note bottom of CLIENT
+  HTTPS reste à installer : sans lui, la caméra
+  du scan marche seulement sur localhost.
+end note
+@enduml

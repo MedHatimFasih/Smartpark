@@ -1,0 +1,71 @@
+@startuml 06-activite-conducteur
+!include style.iuml
+title SmartPark - Diagramme d'activités : parcours du conducteur
+|#E3F2FD|Conducteur|
+start
+:Se connecter;
+:Rechercher un parking
+(nom, position, catégorie);
+repeat
+  :Choisir véhicule,
+  créneau et profil;
+  |#F1F8E9|SmartPark|
+  :Classer les places libres
+  et calculer le prix;
+  backward :Changer le créneau
+ou le parking;
+repeat while (Place trouvée ?) is (non) not (oui)
+|Conducteur|
+:Confirmer la réservation;
+|SmartPark|
+:Enregistrer la réservation,
+notifier et créer le QR Code;
+|Conducteur|
+if (Payer maintenant ?) then (oui)
+  :Payer en ligne (simulé);
+else (plus tard)
+endif
+if (Annuler ?) then (oui, au moins 15 min avant)
+  |SmartPark|
+  :Réservation ANNULEE;
+  stop
+else (non)
+endif
+|Conducteur|
+if (Arrivée moins de 15 min\naprès le début ?) then (non)
+  |SmartPark|
+  :Réservation EXPIREE
+  et pénalité d'absence
+  si le prix n'est pas payé;
+  stop
+else (oui)
+endif
+|Conducteur|
+:Présenter le QR Code d'entrée;
+|#FFF3E0|Agent|
+:Scanner et valider l'entrée;
+|SmartPark|
+:Réservation EN_COURS,
+place OCCUPEE;
+|Conducteur|
+:Se garer, puis présenter
+le QR Code de sortie;
+|Agent|
+:Scanner la sortie;
+|SmartPark|
+:Calculer la durée, la pénalité
+de retard et le reste à payer;
+if (Reste à payer ?) then (oui)
+  |Agent|
+  :Encaisser, ou laisser sortir
+  avec paiement plus tard;
+else (non)
+endif
+|SmartPark|
+:Réservation TERMINEE,
+place LIBRE;
+|Conducteur|
+:Télécharger la facture PDF
+des paiements acceptés;
+stop
+@enduml
