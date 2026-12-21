@@ -15,7 +15,7 @@ import ma.emsi.smartpark.dashboard.model.DashboardStats.Stay;
 
 /**
  * Agrégations SQL, tous parkings en une fois. Les dates sont groupées par heure UTC ; le service les range par jour
- * du Maroc (décalage d'heures entières, qui change pendant le ramadan).
+ * du Maroc (décalage d'heures entières, qui a changé selon les périodes).
  */
 @ApplicationScoped
 public class DashboardRepository {

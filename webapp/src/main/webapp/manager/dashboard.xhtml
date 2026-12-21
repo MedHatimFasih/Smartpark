@@ -14,6 +14,7 @@
                     <h1>Tableau de bord</h1>
                     <p id="live" role="status">Occupation : connexion en cours…</p>
                 </div>
+                <div class="m10-tools">
                 <div class="sp-filter">
                     <p:outputLabel for="@next" value="Parking"/>
                     <p:selectOneMenu id="parking" value="#{dashboardBean.parkingId}">
@@ -21,6 +22,10 @@
                         <f:selectItems value="#{dashboardBean.parkings}" var="pk" itemValue="#{pk.id}" itemLabel="#{pk.name}"/>
                         <p:ajax listener="#{dashboardBean.load}" update="kpis charts compare"/>
                     </p:selectOneMenu>
+                </div>
+                <p:commandButton id="csv" value="Exporter en CSV" icon="pi pi-download" styleClass="ui-button-outlined" ajax="false">
+                    <p:fileDownload value="#{dashboardBean.csv}"/>
+                </p:commandButton>
                 </div>
             </div>
 

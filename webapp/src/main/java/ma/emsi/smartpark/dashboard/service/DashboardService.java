@@ -119,6 +119,52 @@ public class DashboardService {
         return IntStream.range(0, 24).mapToObj(h -> new PeakHour(h, hours[h])).toList();
     }
 
+    /** Mêmes chiffres que la page, pour Excel en français : UTF-8 avec BOM, points-virgules, virgule décimale. */
+    public String csv(Long parkingId) {
+        Overview o = overview(parkingId);
+        Revenue revenue = revenue(parkingId);
+        StringBuilder csv = new StringBuilder("\uFEFF");
+        line(csv, "Parking", "Capacité", "Libres", "Réservées", "Occupées", "Indisponibles", "Occupation (%)",
+                "Revenus du mois (DH)", "Réservations (30 jours)", "Durée moyenne (min)", "Incidents à traiter");
+        for (ParkingRow p : o.parkings()) {
+            Occupancy c = p.occupancy();
+            line(csv, p.name(), c.capacity(), c.free(), c.reserved(), c.occupied(), c.unavailable(), c.ratePercent(),
+                    p.revenueMonth(), p.reservations(), p.averageStayMinutes(), p.openIncidents());
+        }
+        line(csv);
+        line(csv, "Jour", "Revenus (DH)");
+        revenue.daily().forEach(p -> line(csv, p.date(), p.amount()));
+        line(csv);
+        line(csv, "Mois", "Revenus (DH)");
+        revenue.monthly().forEach(p -> line(csv, YearMonth.from(p.date()), p.amount()));
+        line(csv);
+        line(csv, "Statut des réservations", "Nombre");
+        o.reservations().forEach((status, count) -> line(csv, status, count));
+        line(csv);
+        line(csv, "Heure", "Entrées");
+        peakHours(parkingId).forEach(h -> line(csv, h.hour() + " h", h.entries()));
+        return csv.toString();
+    }
+
+    private static void line(StringBuilder csv, Object... cells) {
+        csv.append(Stream.of(cells).map(DashboardService::cell).collect(Collectors.joining(";"))).append("\r\n");
+    }
+
+    private static String cell(Object value) {
+        if (value == null) {
+            return "";
+        }
+        if (value instanceof BigDecimal number) {
+            return number.toPlainString().replace('.', ',');
+        }
+        String text = value.toString();
+        // Un nom de parking commençant par = + - @ serait exécuté comme une formule par Excel
+        if (!text.isEmpty() && "=+-@\t\r".indexOf(text.charAt(0)) >= 0) {
+            text = "'" + text;
+        }
+        return text.matches("(?s).*[;\"\r\n].*") ? '"' + text.replace("\"", "\"\"") + '"' : text;
+    }
+
     /** Parkings que l'utilisateur peut voir. Autre rôle ou parking d'un autre : 403. */
     private List<ParkingSummary> visible(Long parkingId) {
         guard.requireRole(RoleName.ADMIN, RoleName.MANAGER);

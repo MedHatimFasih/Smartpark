@@ -3,6 +3,7 @@ package ma.emsi.smartpark.dashboard.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doThrow;
@@ -43,8 +44,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 @ExtendWith(MockitoExtension.class)
 class DashboardServiceTest {
 
-    /** 21/12/2026 à 10 h UTC, 11 h au Maroc. */
-    private Instant now = Instant.parse("2026-12-21T10:00:00Z");
+    /** 21/06/2026 : le Maroc était à UTC+1. Il est à UTC depuis le 20/09/2026, ce que les anciens JDK ignorent. */
+    private Instant now = Instant.parse("2026-06-21T10:00:00Z");
 
     @Mock private DashboardRepository repository;
     @Mock private ParkingStructureService structure;
@@ -59,15 +60,15 @@ class DashboardServiceTest {
         lenient().when(structure.occupancy(2)).thenReturn(Optional.of(new OccupancySnapshot(2, 20, 20, 0, 0, 0)));
         lenient().when(guard.canAccessParking(anyLong())).thenReturn(true);
         lenient().when(repository.load(any(), any())).thenReturn(new DashboardStats(
-                List.of(amount(1L, "2026-12-21T08:00", "30.00"), amount(1L, "2026-12-21T09:00", "-10.00"),
+                List.of(amount(1L, "2026-06-21T08:00", "30.00"), amount(1L, "2026-06-21T09:00", "-10.00"),
                         // 23 h UTC le 20 : déjà le 21 au Maroc
-                        amount(1L, "2026-12-20T23:00", "5.00"), amount(2L, "2026-12-02T10:00", "100.00"),
-                        // 23 h UTC le 30 novembre : déjà décembre au Maroc
-                        amount(2L, "2026-11-30T23:00", "7.00"), amount(2L, "2026-11-30T22:00", "40.00"),
-                        amount(null, "2026-12-05T10:00", "200.00")),
+                        amount(1L, "2026-06-20T23:00", "5.00"), amount(2L, "2026-06-02T10:00", "100.00"),
+                        // 23 h UTC le 31 mai : déjà juin au Maroc
+                        amount(2L, "2026-05-31T23:00", "7.00"), amount(2L, "2026-05-31T22:00", "40.00"),
+                        amount(null, "2026-06-05T10:00", "200.00")),
                 List.of(new StatusCount(1, "TERMINEE", 3), new StatusCount(2, "TERMINEE", 1), new StatusCount(2, "ANNULEE", 2)),
                 List.of(new Stay(1, 3, 3 * 3600), new Stay(2, 1, 2 * 3600)),
-                List.of(new HourCount(1, LocalDateTime.parse("2026-12-20T23:00"), 2), new HourCount(2, LocalDateTime.parse("2026-12-19T08:00"), 4)),
+                List.of(new HourCount(1, LocalDateTime.parse("2026-06-20T23:00"), 2), new HourCount(2, LocalDateTime.parse("2026-06-19T08:00"), 4)),
                 List.of(new StatusCount(1, "OPEN", 2), new StatusCount(1, "IN_PROGRESS", 1), new StatusCount(2, "CLOSED", 5))));
     }
 
@@ -125,10 +126,10 @@ class DashboardServiceTest {
     void revenusRangesParJourEtMoisDuMaroc() {
         Revenue r = service.revenue(null);
         assertEquals(30, r.daily().size());
-        assertEquals(new Revenue.Point(LocalDate.of(2026, 12, 21), new BigDecimal("25.00")), r.daily().get(29));
-        assertEquals(new Revenue.Point(LocalDate.of(2026, 12, 20), new BigDecimal("0.00")), r.daily().get(28));
+        assertEquals(new Revenue.Point(LocalDate.of(2026, 6, 21), new BigDecimal("25.00")), r.daily().get(29));
+        assertEquals(new Revenue.Point(LocalDate.of(2026, 6, 20), new BigDecimal("0.00")), r.daily().get(28));
         assertEquals(12, r.monthly().size());
-        assertEquals(LocalDate.of(2026, 1, 1), r.monthly().get(0).date());
+        assertEquals(LocalDate.of(2025, 7, 1), r.monthly().get(0).date());
         assertEquals(new BigDecimal("40.00"), r.monthly().get(10).amount());
         assertEquals(new BigDecimal("132.00"), r.monthly().get(11).amount());
         assertEquals(new BigDecimal("107.00"), service.revenue(2L).monthly().get(11).amount());
@@ -153,6 +154,18 @@ class DashboardServiceTest {
         now = now.plusSeconds(1);
         service.overview(null);
         verify(repository, times(2)).load(any(), any());
+    }
+
+    @Test
+    void exportCsv() {
+        when(structure.allParkings()).thenReturn(List.of(parking(1, "=1+1;\"A\""), parking(2, "Gare")));
+        String csv = service.csv(null);
+        assertTrue(csv.startsWith("\uFEFFParking;Capacité;"));
+        assertTrue(csv.contains("\r\n\"'=1+1;\"\"A\"\"\";10;6;1;2;1;30,0;25,00;3;60;3\r\n"), csv);
+        assertTrue(csv.contains("\r\n2026-06-21;25,00\r\n"));
+        assertTrue(csv.contains("\r\n2026-06;132,00\r\n"));
+        assertTrue(csv.contains("\r\nTERMINEE;4\r\n"));
+        assertTrue(csv.endsWith("\r\n23 h;0\r\n"));
     }
 
     @Test

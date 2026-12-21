@@ -7,8 +7,11 @@ import jakarta.inject.Named;
 import jakarta.json.Json;
 import jakarta.json.JsonArrayBuilder;
 import jakarta.json.JsonObjectBuilder;
+import java.io.ByteArrayInputStream;
 import java.io.Serializable;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
@@ -19,6 +22,8 @@ import ma.emsi.smartpark.common.web.ParkingOptions;
 import ma.emsi.smartpark.dashboard.model.Overview;
 import ma.emsi.smartpark.dashboard.model.Revenue;
 import ma.emsi.smartpark.dashboard.service.DashboardService;
+import org.primefaces.model.DefaultStreamedContent;
+import org.primefaces.model.StreamedContent;
 
 /** Page du tableau de bord : indicateurs, graphiques (p:chart, configuration Chart.js en JSON) et comparaison. */
 @Named
@@ -103,6 +108,13 @@ public class DashboardBean implements Serializable {
     /** Une place a changé (WebSocket) : l'occupation est relue, les statistiques viennent du cache. */
     public void refresh() {
         overview = service.overview(parkingId);
+    }
+
+    /** Export du parking choisi dans le filtre. */
+    public StreamedContent getCsv() {
+        byte[] content = service.csv(parkingId).getBytes(StandardCharsets.UTF_8);
+        return DefaultStreamedContent.builder().name("smartpark-tableau-de-bord-" + LocalDate.now() + ".csv")
+                .contentType("text/csv; charset=UTF-8").stream(() -> new ByteArrayInputStream(content)).build();
     }
 
     static String config(String title, boolean horizontal, List<Bar> bars) {

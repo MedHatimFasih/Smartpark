@@ -1,6 +1,7 @@
 /* Styles de M10 - Tableau de bord (cartes et panneaux : kit .sp-* de m02.css) */
 /* Le tableau défile dans son cadre au lieu d'élargir la page */
 .content { min-width: 0; }
+.m10-tools { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .8rem; }
 .m10-chart { min-width: 0; margin-bottom: 0; }
 #dash\:charts { margin-bottom: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
 .m10-chart details { margin-top: .6rem; font-size: .9rem; }
