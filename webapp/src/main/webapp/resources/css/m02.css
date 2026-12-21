@@ -1,1 +1,156 @@
-/* Styles de M2 - Gestion des parkings */
+/* Styles de M2 - Gestion des parkings
+ * Ce fichier contient aussi le kit .sp-* commun aux pages d'Idriss (M2, M3, M4, M6, M8, M9 gestionnaire) :
+ * en-tête de page, cartes d'indicateurs, panneaux, filtres, badges, formulaires.
+ * Les autres pages le chargent avant leur propre mXX.css. Couleurs reprises de app.css. */
+
+:root {
+    --sp-navy: var(--navy, #1f3a5f);
+    --sp-teal: var(--teal, #0e7c86);
+    --sp-ink: var(--ink, #1b2430);
+    --sp-line: var(--line, #b8c7d6);
+    --sp-pale: var(--pale, #f6f9fc);
+    --sp-muted: #5b6b7c;
+    --sp-green: #1b8a4b;  --sp-green-bg: #e3f4ea;
+    --sp-amber: #b26a00;  --sp-amber-bg: #fff2dc;
+    --sp-red: #b3261e;    --sp-red-bg: #fbe4e2;
+    --sp-blue: #1d5fb8;   --sp-blue-bg: #e2edfb;
+    --sp-grey: #5f6b78;   --sp-grey-bg: #eceff3;
+    --sp-radius: 10px;
+    --sp-shadow: 0 1px 2px rgba(16, 32, 56, .06), 0 4px 14px rgba(16, 32, 56, .06);
+}
+
+/* ---------- En-tête de page ---------- */
+.sp-header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
+.sp-header h1 { margin: 0; font-size: 1.6rem; }
+.sp-header p { margin: .2rem 0 0; color: var(--sp-muted); }
+.sp-breadcrumb { font-size: .85rem; color: var(--sp-muted); margin-bottom: .3rem; }
+.sp-breadcrumb a { color: var(--sp-teal); text-decoration: none; }
+.sp-breadcrumb a:hover { text-decoration: underline; }
+.sp-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+
+/* ---------- Cartes d'indicateurs ---------- */
+.sp-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .9rem; margin-bottom: 1.25rem; }
+.sp-kpi { background: #fff; border: 1px solid #e3eaf1; border-radius: var(--sp-radius); padding: .9rem 1rem; box-shadow: var(--sp-shadow); border-top: 3px solid var(--sp-teal); }
+.sp-kpi-label { display: block; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--sp-muted); }
+.sp-kpi-value { display: block; font-size: 1.7rem; font-weight: 700; color: var(--sp-navy); line-height: 1.2; margin-top: .2rem; }
+.sp-kpi-hint { display: block; font-size: .8rem; color: var(--sp-muted); }
+.sp-kpi.is-green { border-top-color: var(--sp-green); }
+.sp-kpi.is-amber { border-top-color: var(--sp-amber); }
+.sp-kpi.is-red { border-top-color: var(--sp-red); }
+.sp-kpi.is-blue { border-top-color: var(--sp-blue); }
+.sp-kpi.is-grey { border-top-color: var(--sp-grey); }
+
+/* ---------- Panneaux ---------- */
+.sp-panel { background: #fff; border: 1px solid #e3eaf1; border-radius: var(--sp-radius); box-shadow: var(--sp-shadow); margin-bottom: 1.25rem; }
+.sp-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; padding: .85rem 1.1rem; border-bottom: 1px solid #e8eef4; }
+.sp-panel-head h2 { margin: 0; font-size: 1.05rem; color: var(--sp-navy); }
+.sp-panel-head small { color: var(--sp-muted); }
+.sp-panel-body { padding: 1rem 1.1rem; }
+.sp-panel-body.is-flush { padding: 0; }
+.sp-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.25rem; }
+.sp-grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
+
+/* ---------- Barre de filtres ---------- */
+.sp-filters { display: flex; flex-wrap: wrap; gap: .75rem; align-items: flex-end; padding: .85rem 1.1rem; background: var(--sp-pale); border-bottom: 1px solid #e8eef4; border-radius: var(--sp-radius) var(--sp-radius) 0 0; }
+.sp-filter { display: flex; flex-direction: column; gap: .25rem; min-width: 150px; }
+.sp-filter.is-wide { flex: 1 1 240px; }
+.sp-filter label { font-size: .78rem; font-weight: 600; color: var(--sp-muted); }
+
+/* ---------- Formulaires ---------- */
+.sp-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .9rem 1rem; }
+.sp-field { display: flex; flex-direction: column; gap: .3rem; }
+.sp-field.is-full { grid-column: 1 / -1; }
+.sp-field > label { font-size: .85rem; font-weight: 600; color: var(--sp-ink); }
+.sp-field .sp-help { font-size: .78rem; color: var(--sp-muted); }
+.sp-field .ui-inputfield, .sp-field .ui-selectonemenu, .sp-field .ui-inputnumber input, .sp-field .ui-calendar input, .sp-field .ui-datepicker input { width: 100%; }
+.sp-field .ui-message-error { margin: 0; }
+.sp-required::after { content: " *"; color: var(--sp-red); }
+.sp-form-actions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1.1rem; padding-top: .9rem; border-top: 1px solid #e8eef4; }
+.sp-fieldset { border: 1px solid #e3eaf1; border-radius: 8px; padding: .8rem 1rem 1rem; margin: 0 0 1rem; }
+.sp-fieldset legend { padding: 0 .4rem; font-weight: 600; color: var(--sp-navy); font-size: .9rem; }
+
+/* ---------- Badges d'état ---------- */
+.sp-badge { display: inline-flex; align-items: center; gap: .3rem; padding: .12rem .55rem; border-radius: 999px; font-size: .76rem; font-weight: 600; line-height: 1.5; white-space: nowrap; background: var(--sp-grey-bg); color: var(--sp-grey); }
+.sp-badge::before { content: ""; width: .45rem; height: .45rem; border-radius: 50%; background: currentColor; }
+.sp-badge.no-dot::before { display: none; }
+.sp-badge.is-green { background: var(--sp-green-bg); color: var(--sp-green); }
+.sp-badge.is-amber { background: var(--sp-amber-bg); color: var(--sp-amber); }
+.sp-badge.is-red { background: var(--sp-red-bg); color: var(--sp-red); }
+.sp-badge.is-blue { background: var(--sp-blue-bg); color: var(--sp-blue); }
+.sp-badge.is-grey { background: var(--sp-grey-bg); color: var(--sp-grey); }
+
+/* ---------- Tableaux et listes ---------- */
+.sp-table .ui-datatable-thead > tr > th { background: var(--sp-pale); color: var(--sp-navy); font-size: .8rem; text-transform: uppercase; letter-spacing: .03em; }
+.sp-table .ui-datatable-data > tr > td { vertical-align: middle; }
+.sp-table .ui-datatable-data > tr.ui-state-highlight > td { background: #e4f3f4; color: var(--sp-ink); }
+.sp-cell-main { font-weight: 600; color: var(--sp-navy); }
+.sp-cell-sub { display: block; font-size: .8rem; color: var(--sp-muted); }
+.sp-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sp-row-actions { display: flex; gap: .3rem; justify-content: flex-end; flex-wrap: nowrap; }
+.sp-empty { padding: 2rem 1rem; text-align: center; color: var(--sp-muted); }
+.sp-empty strong { display: block; color: var(--sp-ink); margin-bottom: .2rem; }
+.sp-dl { display: grid; grid-template-columns: max-content 1fr; gap: .45rem 1rem; margin: 0; }
+.sp-dl dt { color: var(--sp-muted); font-size: .85rem; }
+.sp-dl dd { margin: 0; font-weight: 500; }
+.sp-mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .85rem; }
+.sp-muted { color: var(--sp-muted); }
+.sp-note { padding: .6rem .9rem; border-left: 4px solid var(--sp-teal); background: var(--sp-pale); border-radius: 0 6px 6px 0; font-size: .9rem; }
+.sp-note.is-amber { border-left-color: var(--sp-amber); background: var(--sp-amber-bg); }
+
+/* ---------- Jauge ---------- */
+.sp-meter { display: flex; align-items: center; gap: .5rem; min-width: 120px; }
+.sp-meter-track { flex: 1; height: 8px; background: #e6edf3; border-radius: 99px; overflow: hidden; }
+.sp-meter-fill { display: block; height: 100%; background: var(--sp-green); border-radius: 99px; }
+.sp-meter-fill.is-amber { background: var(--sp-amber); }
+.sp-meter-fill.is-red { background: var(--sp-red); }
+.sp-meter-text { font-size: .8rem; color: var(--sp-muted); min-width: 2.8rem; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ---------- Onglets PrimeFaces ---------- */
+.sp-tabs.ui-tabs { border: 0; background: transparent; padding: 0; }
+.sp-tabs.ui-tabs .ui-tabs-panels { background: transparent; }
+.sp-tabs.ui-tabs .ui-tabs-panel { padding: 1rem 0 0; }
+
+/* ---------- Dialogues ---------- */
+.sp-dialog.ui-dialog { max-width: calc(100vw - 1.5rem); }
+.sp-dialog .ui-dialog-content { max-height: 75vh; overflow-y: auto; }
+
+/* =====================================================================
+ * M2 - Parkings
+ * ===================================================================== */
+.m02-map { height: 360px; border-radius: 0 0 var(--sp-radius) var(--sp-radius); z-index: 0; }
+.m02-map-picker { height: 260px; border-radius: 8px; border: 1px solid var(--sp-line); z-index: 0; }
+.m02-map-hint { font-size: .78rem; color: var(--sp-muted); margin-top: .3rem; }
+.m02-hours { width: 100%; border-collapse: collapse; }
+.m02-hours th, .m02-hours td { padding: .4rem .5rem; border-bottom: 1px solid #edf1f5; text-align: left; font-size: .9rem; }
+.m02-hours th { color: var(--sp-muted); font-weight: 600; font-size: .78rem; text-transform: uppercase; }
+.m02-hours input[type=time] { padding: .35rem .4rem; border: 1px solid var(--sp-line); border-radius: 6px; font: inherit; }
+.m02-hours .is-closed { color: var(--sp-muted); font-style: italic; }
+.m02-zone-list { list-style: none; margin: 0; padding: 0; }
+.m02-zone { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .7rem 1rem; border-bottom: 1px solid #edf1f5; }
+.m02-zone:last-child { border-bottom: 0; }
+.m02-zone.is-selected { background: #e4f3f4; box-shadow: inset 3px 0 0 var(--sp-teal); }
+.m02-zone-code { display: inline-block; min-width: 3rem; padding: .1rem .45rem; border-radius: 6px; background: var(--sp-navy); color: #fff; font-weight: 700; font-size: .8rem; text-align: center; }
+.m02-zone-link { flex: 1; color: var(--sp-ink); text-decoration: none; }
+.m02-zone-link:hover .m02-zone-label { text-decoration: underline; }
+.m02-zone-label { font-weight: 600; margin-left: .45rem; }
+.m02-cat { font-weight: 600; font-size: .8rem; }
+.m02-cat.is-STANDARD { color: var(--sp-navy); }
+.m02-cat.is-PMR { color: var(--sp-blue); }
+.m02-cat.is-ELECTRIQUE { color: var(--sp-green); }
+.m02-cat.is-MOTO { color: var(--sp-amber); }
+.m02-capacity-bar { display: flex; height: 12px; border-radius: 99px; overflow: hidden; background: #e6edf3; margin: .4rem 0 .6rem; }
+.m02-capacity-bar span { display: block; height: 100%; }
+.m02-capacity-bar .is-free { background: var(--sp-green); }
+.m02-capacity-bar .is-reserved { background: var(--sp-blue); }
+.m02-capacity-bar .is-occupied { background: var(--sp-red); }
+.m02-capacity-bar .is-unavailable { background: var(--sp-grey); }
+.m02-legend { display: flex; flex-wrap: wrap; gap: .4rem 1rem; font-size: .8rem; color: var(--sp-muted); }
+.m02-legend i { display: inline-block; width: .7rem; height: .7rem; border-radius: 3px; margin-right: .3rem; vertical-align: -1px; }
+
+@media (max-width: 720px) {
+    .sp-header h1 { font-size: 1.35rem; }
+    .sp-filter { min-width: 100%; }
+    .sp-dl { grid-template-columns: 1fr; gap: .1rem; }
+    .sp-dl dd { margin-bottom: .5rem; }
+    .m02-map { height: 260px; }
+}

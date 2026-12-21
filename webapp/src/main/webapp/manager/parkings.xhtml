@@ -1,13 +1,240 @@
 <ui:composition xmlns="http://www.w3.org/1999/xhtml"
-                xmlns:h="jakarta.faces.html" xmlns:ui="jakarta.faces.facelets" xmlns:f="jakarta.faces.core" xmlns:p="http://primefaces.org/ui"
+                xmlns:h="jakarta.faces.html" xmlns:ui="jakarta.faces.facelets" xmlns:f="jakarta.faces.core"
+                xmlns:p="http://primefaces.org/ui" xmlns:a="jakarta.faces.passthrough"
                 template="/WEB-INF/templates/layout.xhtml">
-    <ui:param name="pageTitle" value="Parkings"/>
+    <!-- M2 - Console des parkings. Responsable : Idriss. Bean : parkingBean (parking.web) -->
+    <ui:param name="pageTitle" value="#{m02['parkings.title']}"/>
     <ui:define name="head">
+        <link rel="stylesheet" href="#{request.contextPath}/resources/vendor/leaflet/leaflet.css"/>
         <h:outputStylesheet library="css" name="m02.css"/>
+        <script src="#{request.contextPath}/resources/vendor/leaflet/leaflet.js"></script>
+        <h:outputScript library="js" name="m02.js"/>
     </ui:define>
     <ui:define name="content">
-        <h1>Parkings</h1>
-        <p class="todo"><strong>À développer</strong> · M2 · Idriss · Sprint 2</p>
-        <p>Parkings, zones, places et carte.</p>
+        <p:growl id="growl" showDetail="true" life="5000"/>
+
+        <div class="sp-header">
+            <div>
+                <h1>#{m02['parkings.title']}</h1>
+                <p>#{m02['parkings.subtitle']}</p>
+            </div>
+            <h:form id="headActions" styleClass="sp-actions">
+                <p:commandButton value="#{m02['parkings.new']}" icon="pi pi-plus"
+                                 action="#{parkingBean.newParking}" process="@this"
+                                 update=":parkingDialogForm" oncomplete="PF('parkingDialog').show();"
+                                 rendered="#{sessionBean.hasRole('ADMIN')}"/>
+            </h:form>
+        </div>
+
+        <h:panelGroup id="kpis" layout="block" styleClass="sp-kpis">
+            <div class="sp-kpi">
+                <span class="sp-kpi-label">#{m02['kpi.parkings']}</span>
+                <span class="sp-kpi-value">#{parkingBean.totalParkings}</span>
+                <span class="sp-kpi-hint">#{parkingBean.activeParkings} #{m02['kpi.active']}</span>
+            </div>
+            <div class="sp-kpi is-blue">
+                <span class="sp-kpi-label">#{m02['kpi.capacity']}</span>
+                <span class="sp-kpi-value">#{parkingBean.totalCapacity}</span>
+                <span class="sp-kpi-hint">#{m02['kpi.capacity.hint']}</span>
+            </div>
+            <div class="sp-kpi is-green">
+                <span class="sp-kpi-label">#{m02['kpi.free']}</span>
+                <span class="sp-kpi-value">#{parkingBean.totalFree}</span>
+                <span class="sp-kpi-hint">#{m02['kpi.free.hint']}</span>
+            </div>
+        </h:panelGroup>
+
+        <div class="sp-panel">
+            <div class="sp-panel-head">
+                <h2>#{m02['map.title']}</h2>
+                <small>#{m02['map.hint']}</small>
+            </div>
+            <div id="m02Map" class="m02-map"
+                 data-detail-url="#{request.contextPath}/manager/parking.xhtml?id="></div>
+        </div>
+
+        <h:form id="listForm">
+            <div class="sp-panel">
+                <div class="sp-filters">
+                    <div class="sp-filter is-wide">
+                        <p:outputLabel for="search" value="#{m02['filter.search']}"/>
+                        <p:inputText id="search" value="#{parkingBean.search}" a:placeholder="#{m02['filter.search.placeholder']}">
+                            <p:ajax event="keyup" delay="350" update="table :kpis"/>
+                        </p:inputText>
+                    </div>
+                    <div class="sp-filter">
+                        <p:outputLabel for="status" value="#{m02['filter.status']}"/>
+                        <p:selectOneMenu id="status" value="#{parkingBean.statusFilter}">
+                            <f:selectItem itemValue="" itemLabel="#{m02['filter.all']}"/>
+                            <f:selectItem itemValue="ACTIVE" itemLabel="#{m02['status.active']}"/>
+                            <f:selectItem itemValue="INACTIVE" itemLabel="#{m02['status.inactive']}"/>
+                            <p:ajax update="table :kpis"/>
+                        </p:selectOneMenu>
+                    </div>
+                </div>
+
+                <p:dataTable id="table" var="p" value="#{parkingBean.parkings}" styleClass="sp-table"
+                             paginator="true" rows="10" paginatorPosition="bottom" rowsPerPageTemplate="10,25,50"
+                             paginatorTemplate="{CurrentPageReport} {FirstPageLink} {PreviousPageLink} {PageLinks} {NextPageLink} {LastPageLink} {RowsPerPageDropdown}"
+                             currentPageReportTemplate="{startRecord}-{endRecord} / {totalRecords}"
+                             reflow="true" sortMode="single">
+                    <f:facet name="emptyMessage">
+                        <div class="sp-empty"><strong>#{m02['parkings.empty']}</strong>#{m02['parkings.empty.hint']}</div>
+                    </f:facet>
+                    <p:column headerText="#{m02['col.parking']}" sortBy="#{p.name}">
+                        <h:link outcome="/manager/parking" styleClass="sp-cell-main">
+                            <f:param name="id" value="#{p.id}"/>
+                            #{p.name}
+                        </h:link>
+                        <span class="sp-cell-sub">#{p.address}</span>
+                    </p:column>
+                    <p:column headerText="#{m02['col.position']}" styleClass="sp-mono" priority="4">
+                        <h:outputText value="#{p.latitude}"><f:convertNumber minFractionDigits="4" maxFractionDigits="4"/></h:outputText>,
+                        <h:outputText value="#{p.longitude}"><f:convertNumber minFractionDigits="4" maxFractionDigits="4"/></h:outputText>
+                    </p:column>
+                    <p:column headerText="#{m02['col.capacity']}" styleClass="sp-num" sortBy="#{parkingBean.capacityOf(p).capacity}">
+                        #{parkingBean.capacityOf(p).capacity}
+                    </p:column>
+                    <p:column headerText="#{m02['col.availability']}" priority="3">
+                        <ui:param name="cap" value="#{parkingBean.capacityOf(p)}"/>
+                        <ui:param name="pct" value="#{cap.capacity gt 0 ? (cap.capacity - cap.freeSpots) * 100 / cap.capacity : 0}"/>
+                        <div class="sp-meter" title="#{cap.freeSpots} #{m02['kpi.free'].toLowerCase()}">
+                            <span class="sp-meter-track">
+                                <span class="sp-meter-fill #{pct ge 90 ? 'is-red' : (pct ge 70 ? 'is-amber' : '')}" style="width: #{pct}%"></span>
+                            </span>
+                            <span class="sp-meter-text">#{cap.freeSpots} / #{cap.capacity}</span>
+                        </div>
+                    </p:column>
+                    <p:column headerText="#{m02['col.status']}" sortBy="#{p.active}">
+                        <h:outputText styleClass="sp-badge #{p.active ? 'is-green' : 'is-grey'}"
+                                      value="#{p.active ? m02['status.active'] : m02['status.inactive']}"/>
+                    </p:column>
+                    <p:column headerText="#{m02['col.actions']}" styleClass="sp-row-actions-col">
+                        <div class="sp-row-actions">
+                            <p:linkButton outcome="/manager/parking" icon="pi pi-eye" styleClass="ui-button-flat"
+                                          title="#{m02['action.details']}" a:aria-label="#{m02['action.details']}">
+                                <f:param name="id" value="#{p.id}"/>
+                            </p:linkButton>
+                            <p:commandButton icon="pi pi-pencil" styleClass="ui-button-flat" title="#{m02['action.edit']}"
+                                             action="#{parkingBean.edit(p)}" process="@this"
+                                             update=":parkingDialogForm" oncomplete="PF('parkingDialog').show();"/>
+                            <p:commandButton icon="#{p.active ? 'pi pi-ban' : 'pi pi-check-circle'}"
+                                             styleClass="ui-button-flat #{p.active ? 'ui-button-danger' : 'ui-button-success'}"
+                                             title="#{p.active ? m02['action.deactivate'] : m02['action.activate']}"
+                                             action="#{parkingBean.toggleActive(p)}" process="@this" update=":listForm:table :kpis :growl"
+                                             oncomplete="M02.refreshMap()">
+                                <p:confirm header="#{m02['confirm.title']}" icon="pi pi-exclamation-triangle"
+                                           message="#{p.active ? m02['confirm.deactivate'] : m02['confirm.activate']}"/>
+                            </p:commandButton>
+                        </div>
+                    </p:column>
+                </p:dataTable>
+            </div>
+        </h:form>
+
+        <!-- Création / modification -->
+        <p:dialog widgetVar="parkingDialog" header="#{parkingBean.editing.id eq null ? m02['form.create'] : m02['form.edit']}"
+                  modal="true" responsive="true" width="860" styleClass="sp-dialog" closeOnEscape="true"
+                  onShow="M02.initPicker()">
+            <h:form id="parkingDialogForm">
+                <fieldset class="sp-fieldset">
+                    <legend>#{m02['form.identity']}</legend>
+                    <div class="sp-form">
+                        <div class="sp-field is-full">
+                            <p:outputLabel for="name" value="#{m02['field.name']}" styleClass="sp-required"/>
+                            <p:inputText id="name" value="#{parkingBean.editing.name}" required="true" maxlength="120"
+                                         requiredMessage="#{m02['error.name.required']}"/>
+                            <p:message for="name"/>
+                        </div>
+                        <div class="sp-field is-full">
+                            <p:outputLabel for="address" value="#{m02['field.address']}" styleClass="sp-required"/>
+                            <p:inputText id="address" value="#{parkingBean.editing.address}" required="true" maxlength="255"
+                                         requiredMessage="#{m02['error.address.required']}"/>
+                            <p:message for="address"/>
+                        </div>
+                    </div>
+                </fieldset>
+
+                <fieldset class="sp-fieldset">
+                    <legend>#{m02['form.location']}</legend>
+                    <div class="sp-form">
+                        <div class="sp-field">
+                            <p:outputLabel for="lat" value="#{m02['field.latitude']}" styleClass="sp-required"/>
+                            <p:inputText id="lat" value="#{parkingBean.editing.latitude}" required="true"
+                                         requiredMessage="#{m02['error.latitude.required']}"
+                                         converterMessage="#{m02['error.latitude.range']}"
+                                         validatorMessage="#{m02['error.latitude.range']}" styleClass="m02-lat">
+                                <f:validateDoubleRange minimum="-90" maximum="90"/>
+                            </p:inputText>
+                            <p:message for="lat"/>
+                        </div>
+                        <div class="sp-field">
+                            <p:outputLabel for="lng" value="#{m02['field.longitude']}" styleClass="sp-required"/>
+                            <p:inputText id="lng" value="#{parkingBean.editing.longitude}" required="true"
+                                         requiredMessage="#{m02['error.longitude.required']}"
+                                         converterMessage="#{m02['error.longitude.range']}"
+                                         validatorMessage="#{m02['error.longitude.range']}" styleClass="m02-lng">
+                                <f:validateDoubleRange minimum="-180" maximum="180"/>
+                            </p:inputText>
+                            <p:message for="lng"/>
+                        </div>
+                        <div class="sp-field is-full">
+                            <div id="m02Picker" class="m02-map-picker"></div>
+                            <span class="m02-map-hint">#{m02['map.picker.hint']}</span>
+                        </div>
+                    </div>
+                </fieldset>
+
+                <fieldset class="sp-fieldset">
+                    <legend>#{m02['form.hours']}</legend>
+                    <table class="m02-hours">
+                        <thead>
+                        <tr><th>#{m02['hours.day']}</th><th>#{m02['hours.open']}</th><th>#{m02['hours.from']}</th><th>#{m02['hours.to']}</th></tr>
+                        </thead>
+                        <tbody>
+                        <ui:repeat value="#{parkingBean.openingDays}" var="d">
+                            <tr>
+                                <td>#{d.label}</td>
+                                <td><h:selectBooleanCheckbox value="#{d.open}" a:aria-label="#{d.label}"/></td>
+                                <td><h:inputText value="#{d.from}" a:type="time" a:aria-label="#{m02['hours.from']} #{d.label}"/></td>
+                                <td><h:inputText value="#{d.to}" a:type="time" a:aria-label="#{m02['hours.to']} #{d.label}"/></td>
+                            </tr>
+                        </ui:repeat>
+                        </tbody>
+                    </table>
+                    <p class="sp-help sp-muted">#{m02['hours.help']}</p>
+                </fieldset>
+
+                <div class="sp-field">
+                    <p:outputLabel for="active" value="#{m02['field.active']}"/>
+                    <p:toggleSwitch id="active" value="#{parkingBean.editing.active}"/>
+                </div>
+
+                <div class="sp-form-actions">
+                    <p:commandButton value="#{m02['action.cancel']}" type="button" styleClass="ui-button-secondary ui-button-outlined"
+                                     onclick="PF('parkingDialog').hide()"/>
+                    <p:commandButton value="#{m02['action.save']}" icon="pi pi-check" action="#{parkingBean.save}"
+                                     process="@form" update="@form :listForm:table :kpis :growl"
+                                     oncomplete="if (args &amp;&amp; !args.validationFailed) { PF('parkingDialog').hide(); M02.refreshMap(); }"/>
+                </div>
+            </h:form>
+        </p:dialog>
+
+        <h:form>
+            <p:confirmDialog global="true" showEffect="fade" responsive="true" width="420">
+                <p:commandButton value="#{m02['action.no']}" type="button" styleClass="ui-confirmdialog-no ui-button-flat"/>
+                <p:commandButton value="#{m02['action.yes']}" type="button" styleClass="ui-confirmdialog-yes"/>
+            </p:confirmDialog>
+        </h:form>
+
+        <h:form id="mapRefresh">
+            <p:remoteCommand name="m02ReloadPoints" update=":mapData" oncomplete="M02.drawOverview()"/>
+        </h:form>
+        <h:panelGroup id="mapData" layout="block" style="display:none"
+                      a:data-points="#{parkingBean.mapPointsJson}"/>
+
+        <script>
+            document.addEventListener('DOMContentLoaded', function () { M02.initOverview(); });
+        </script>
     </ui:define>
 </ui:composition>

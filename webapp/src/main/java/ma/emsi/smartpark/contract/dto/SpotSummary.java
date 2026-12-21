@@ -3,13 +3,14 @@ package ma.emsi.smartpark.contract.dto;
 import ma.emsi.smartpark.common.enums.SpotCategory;
 import ma.emsi.smartpark.common.enums.SpotStatus;
 
-/** Place vue par les autres modules. walkingMeters : marche depuis l'entrée, pénalité d'étage comprise (critère m du score). */
+/** Place vue par les autres modules. walkingMeters : marche depuis l'entrée (critère m du score, M5). */
 public record SpotSummary(
         long id,
         long parkingId,
+        long zoneId,
         String number,
         SpotCategory category,
-        int floor,
+        SpotStatus status,
         int walkingMeters,
-        SpotStatus status) {
+        boolean active) {
 }

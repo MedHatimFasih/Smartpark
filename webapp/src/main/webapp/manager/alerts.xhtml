@@ -1,0 +1,227 @@
+<ui:composition xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:h="jakarta.faces.html" xmlns:ui="jakarta.faces.facelets" xmlns:f="jakarta.faces.core"
+                xmlns:p="http://primefaces.org/ui" xmlns:a="jakarta.faces.passthrough"
+                template="/WEB-INF/templates/layout.xhtml">
+    <!-- M9 (partie gestionnaire) - Alertes en direct et réglages des seuils. Responsable : Idriss. Bean : alertBean -->
+    <ui:param name="pageTitle" value="#{m09_manager['alerts.title']}"/>
+    <ui:define name="head">
+        <h:outputStylesheet library="css" name="m02.css"/>
+        <h:outputStylesheet library="css" name="m09-manager.css"/>
+        <h:outputScript library="js" name="m09-manager.js"/>
+    </ui:define>
+    <ui:define name="content">
+        <p:growl id="growl" showDetail="true" life="5000"/>
+
+        <div class="sp-header">
+            <div>
+                <h1>#{m09_manager['alerts.title']}</h1>
+                <p>#{m09_manager['alerts.subtitle']}</p>
+            </div>
+            <div class="m09m-live"><span class="m09m-live-dot"></span>#{m09_manager['live']}</div>
+        </div>
+
+        <h:panelGroup id="kpis" layout="block" styleClass="sp-kpis">
+            <div class="sp-kpi is-blue">
+                <span class="sp-kpi-label">#{m09_manager['kpi.unread']}</span>
+                <span class="sp-kpi-value" data-m09m-unread="#{alertBean.unreadCount}">#{alertBean.unreadCount}</span>
+            </div>
+            <div class="sp-kpi is-red">
+                <span class="sp-kpi-label">#{m09_manager['severity.CRITICAL']}</span>
+                <span class="sp-kpi-value">#{alertBean.count('CRITICAL')}</span>
+                <span class="sp-kpi-hint">#{m09_manager['kpi.unreadHint']}</span>
+            </div>
+            <div class="sp-kpi is-amber">
+                <span class="sp-kpi-label">#{m09_manager['severity.WARNING']}</span>
+                <span class="sp-kpi-value">#{alertBean.count('WARNING')}</span>
+                <span class="sp-kpi-hint">#{m09_manager['kpi.unreadHint']}</span>
+            </div>
+            <div class="sp-kpi is-grey">
+                <span class="sp-kpi-label">#{m09_manager['severity.INFO']}</span>
+                <span class="sp-kpi-value">#{alertBean.count('INFO')}</span>
+                <span class="sp-kpi-hint">#{m09_manager['kpi.unreadHint']}</span>
+            </div>
+        </h:panelGroup>
+
+        <p:tabView styleClass="sp-tabs" id="tabs">
+            <!-- Fil des alertes -->
+            <p:tab title="#{m09_manager['tab.alerts']}">
+                <h:form id="alertsForm">
+                    <div class="sp-panel">
+                        <div class="sp-filters">
+                            <div class="sp-filter">
+                                <p:outputLabel for="parking" value="#{m09_manager['filter.parking']}"/>
+                                <p:selectOneMenu id="parking" value="#{alertBean.parkingId}" filter="true" filterMatchMode="contains">
+                                    <f:selectItem itemLabel="#{m09_manager['filter.all']}" noSelectionOption="true"/>
+                                    <f:selectItems value="#{alertBean.parkings}" var="pk" itemValue="#{pk.id}" itemLabel="#{pk.name}"/>
+                                    <p:ajax update="feed :kpis"/>
+                                </p:selectOneMenu>
+                            </div>
+                            <div class="sp-filter">
+                                <p:outputLabel for="severity" value="#{m09_manager['filter.severity']}"/>
+                                <p:selectOneMenu id="severity" value="#{alertBean.severityFilter}">
+                                    <f:selectItem itemValue="" itemLabel="#{m09_manager['filter.all']}"/>
+                                    <f:selectItem itemValue="CRITICAL" itemLabel="#{m09_manager['severity.CRITICAL']}"/>
+                                    <f:selectItem itemValue="WARNING" itemLabel="#{m09_manager['severity.WARNING']}"/>
+                                    <f:selectItem itemValue="INFO" itemLabel="#{m09_manager['severity.INFO']}"/>
+                                    <p:ajax update="feed"/>
+                                </p:selectOneMenu>
+                            </div>
+                            <div class="sp-filter">
+                                <p:outputLabel for="type" value="#{m09_manager['filter.type']}"/>
+                                <p:selectOneMenu id="type" value="#{alertBean.typeFilter}">
+                                    <f:selectItem itemValue="" itemLabel="#{m09_manager['filter.all']}"/>
+                                    <f:selectItem itemValue="SENSOR_OFFLINE" itemLabel="#{m09_manager['type.SENSOR_OFFLINE']}"/>
+                                    <f:selectItem itemValue="INCONSISTENCY" itemLabel="#{m09_manager['type.INCONSISTENCY']}"/>
+                                    <f:selectItem itemValue="ACCESS_REFUSED" itemLabel="#{m09_manager['type.ACCESS_REFUSED']}"/>
+                                    <f:selectItem itemValue="HIGH_OCCUPANCY" itemLabel="#{m09_manager['type.HIGH_OCCUPANCY']}"/>
+                                    <p:ajax update="feed"/>
+                                </p:selectOneMenu>
+                            </div>
+                            <div class="sp-filter">
+                                <p:outputLabel for="from" value="#{m09_manager['filter.from']}"/>
+                                <p:datePicker id="from" value="#{alertBean.from}" pattern="dd/MM/yyyy" showButtonBar="true">
+                                    <p:ajax event="dateSelect" update="feed :growl"/>
+                                    <p:ajax event="change" update="feed :growl"/>
+                                </p:datePicker>
+                            </div>
+                            <div class="sp-filter">
+                                <p:outputLabel for="to" value="#{m09_manager['filter.to']}"/>
+                                <p:datePicker id="to" value="#{alertBean.to}" pattern="dd/MM/yyyy" showButtonBar="true">
+                                    <p:ajax event="dateSelect" update="feed :growl"/>
+                                    <p:ajax event="change" update="feed :growl"/>
+                                </p:datePicker>
+                            </div>
+                            <div class="sp-filter">
+                                <p:outputLabel for="unread" value="#{m09_manager['filter.unreadOnly']}"/>
+                                <p:toggleSwitch id="unread" value="#{alertBean.unreadOnly}">
+                                    <p:ajax update="feed"/>
+                                </p:toggleSwitch>
+                            </div>
+                            <p:commandButton value="#{m09_manager['action.markAllRead']}" icon="pi pi-check-square"
+                                             styleClass="ui-button-outlined" action="#{alertBean.markAllRead}"
+                                             process="@this" update="feed :kpis :growl"
+                                             disabled="#{alertBean.unreadCount eq 0}"/>
+                        </div>
+
+                        <h:panelGroup id="feed" layout="block" styleClass="m09m-feed">
+                            <h:panelGroup layout="block" styleClass="sp-empty" rendered="#{empty alertBean.alerts}">
+                                <strong>#{m09_manager['alerts.empty']}</strong>#{m09_manager['alerts.empty.hint']}
+                            </h:panelGroup>
+                            <ui:repeat value="#{alertBean.alerts}" var="al">
+                                <article class="m09m-alert is-#{al.severity} #{al.read ? 'is-read' : 'is-unread'}" data-alert-id="#{al.id}">
+                                    <span class="m09m-icon" aria-hidden="true">
+                                        <i class="pi #{al.type eq 'SENSOR_OFFLINE' ? 'pi-wifi' : (al.type eq 'INCONSISTENCY' ? 'pi-exclamation-triangle' : (al.type eq 'ACCESS_REFUSED' ? 'pi-lock' : (al.type eq 'HIGH_OCCUPANCY' ? 'pi-chart-bar' : 'pi-bell')))}"></i>
+                                    </span>
+                                    <div class="m09m-body">
+                                        <header>
+                                            <strong>#{al.title}</strong>
+                                            <h:outputText styleClass="sp-badge no-dot #{al.severity eq 'CRITICAL' ? 'is-red' : (al.severity eq 'WARNING' ? 'is-amber' : 'is-grey')}"
+                                                          value="#{m09_manager['severity.'.concat(al.severity)]}"/>
+                                        </header>
+                                        <p>#{al.message}</p>
+                                        <footer>
+                                            <time>
+                                                <h:outputText value="#{al.createdAt}"><f:convertDateTime type="localDateTime" pattern="dd/MM/yyyy HH:mm"/></h:outputText>
+                                            </time>
+                                            <h:outputText value="#{al.parking.name}" rendered="#{al.parking ne null}" styleClass="m09m-tag"/>
+                                            <h:outputText value="#{m09_manager['type.'.concat(al.type)]}" styleClass="m09m-tag"/>
+                                        </footer>
+                                    </div>
+                                    <div class="m09m-actions">
+                                        <p:linkButton outcome="/manager/incidents" icon="pi pi-external-link" styleClass="ui-button-flat"
+                                                      title="#{m09_manager['action.openIncident']}" rendered="#{al.incident ne null}"/>
+                                        <p:linkButton outcome="/manager/spots" icon="pi pi-th-large" styleClass="ui-button-flat"
+                                                      title="#{m09_manager['action.openGrid']}" rendered="#{al.parking ne null}">
+                                            <f:param name="parking" value="#{al.parking.id}"/>
+                                        </p:linkButton>
+                                        <p:commandButton icon="pi pi-check" styleClass="ui-button-flat ui-button-success"
+                                                         title="#{m09_manager['action.markRead']}" rendered="#{not al.read}"
+                                                         action="#{alertBean.markRead(al)}" process="@this"
+                                                         update="@(.m09m-feed) :kpis"/>
+                                    </div>
+                                </article>
+                            </ui:repeat>
+                        </h:panelGroup>
+                    </div>
+                    <!-- Alertes en direct : le WebSocket appelle m09mRefresh ; p:poll sert de secours si la connexion est coupée -->
+                    <p:remoteCommand name="m09mRefresh" action="#{alertBean.refresh}" process="@this" update="feed :kpis"
+                                     oncomplete="M09M.checkNew()"/>
+                    <p:poll interval="60" process="@this" update="feed :kpis" oncomplete="M09M.checkNew()"/>
+                </h:form>
+            </p:tab>
+
+            <!-- Réglages -->
+            <p:tab title="#{m09_manager['tab.settings']}">
+                <h:form id="settingsForm">
+                    <div class="sp-panel">
+                        <div class="sp-filters">
+                            <div class="sp-filter is-wide">
+                                <p:outputLabel for="sparking" value="#{m09_manager['settings.scope']}"/>
+                                <p:selectOneMenu id="sparking" value="#{alertBean.settingParkingId}" filter="true" filterMatchMode="contains">
+                                    <f:selectItem itemLabel="#{m09_manager['settings.global']}" noSelectionOption="true"/>
+                                    <f:selectItems value="#{alertBean.parkings}" var="pk" itemValue="#{pk.id}" itemLabel="#{pk.name}"/>
+                                    <p:ajax listener="#{alertBean.loadSetting}" update="@form"/>
+                                </p:selectOneMenu>
+                            </div>
+                            <p class="sp-help sp-muted" style="flex: 2 1 300px; margin: 0; align-self: center">#{m09_manager['settings.scope.help']}</p>
+                        </div>
+                        <div class="sp-panel-body">
+                            <fieldset class="sp-fieldset">
+                                <legend>#{m09_manager['settings.thresholds']}</legend>
+                                <div class="sp-form">
+                                    <div class="sp-field">
+                                        <p:outputLabel for="occ" value="#{m09_manager['settings.occupancy']}" styleClass="sp-required"/>
+                                        <p:spinner id="occ" value="#{alertBean.setting.occupancyThreshold}" min="1" max="100" suffix=" %"
+                                                   required="true" requiredMessage="#{m09_manager['error.occupancy']}"/>
+                                        <span class="sp-help">#{m09_manager['settings.occupancy.help']}</span>
+                                        <p:message for="occ"/>
+                                    </div>
+                                    <div class="sp-field">
+                                        <p:outputLabel for="offline" value="#{m09_manager['settings.offline']}" styleClass="sp-required"/>
+                                        <p:spinner id="offline" value="#{alertBean.setting.sensorOfflineSeconds}" min="30" max="3600" stepFactor="10"
+                                                   suffix=" s" required="true" requiredMessage="#{m09_manager['error.offline']}"/>
+                                        <span class="sp-help">#{m09_manager['settings.offline.help']}</span>
+                                        <p:message for="offline"/>
+                                    </div>
+                                    <div class="sp-field">
+                                        <p:outputLabel for="cooldown" value="#{m09_manager['settings.cooldown']}" styleClass="sp-required"/>
+                                        <p:spinner id="cooldown" value="#{alertBean.setting.cooldownMinutes}" min="0" max="1440"
+                                                   suffix=" min" required="true" requiredMessage="#{m09_manager['error.cooldown']}"/>
+                                        <span class="sp-help">#{m09_manager['settings.cooldown.help']}</span>
+                                        <p:message for="cooldown"/>
+                                    </div>
+                                </div>
+                            </fieldset>
+                            <fieldset class="sp-fieldset">
+                                <legend>#{m09_manager['settings.enabled']}</legend>
+                                <div class="m09m-switches">
+                                    <label class="m09m-switch"><p:toggleSwitch value="#{alertBean.setting.notifySensorOffline}"/> #{m09_manager['type.SENSOR_OFFLINE']}</label>
+                                    <label class="m09m-switch"><p:toggleSwitch value="#{alertBean.setting.notifyInconsistency}"/> #{m09_manager['type.INCONSISTENCY']}</label>
+                                    <label class="m09m-switch"><p:toggleSwitch value="#{alertBean.setting.notifyAccessRefused}"/> #{m09_manager['type.ACCESS_REFUSED']}</label>
+                                    <label class="m09m-switch"><p:toggleSwitch value="#{alertBean.setting.notifyHighOccupancy}"/> #{m09_manager['type.HIGH_OCCUPANCY']}</label>
+                                </div>
+                            </fieldset>
+                            <div class="m09m-browser">
+                                <span>#{m09_manager['settings.browser']}</span>
+                                <button type="button" class="ui-button ui-widget ui-button-outlined ui-button-text-only m09m-browser-btn"
+                                        onclick="M09M.askPermission(this)"><span class="ui-button-text">#{m09_manager['settings.browser.enable']}</span></button>
+                            </div>
+                            <div class="sp-form-actions">
+                                <p:commandButton value="#{m09_manager['action.save']}" icon="pi pi-check" action="#{alertBean.saveSetting}"
+                                                 process="@form" update="@form :growl"/>
+                            </div>
+                        </div>
+                    </div>
+                </h:form>
+            </p:tab>
+        </p:tabView>
+
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                M09M.init({ title: '#{m09_manager['browser.title']}', body: '#{m09_manager['browser.body']}',
+                            granted: '#{m09_manager['settings.browser.granted']}', denied: '#{m09_manager['settings.browser.denied']}' });
+                M09M.connect('#{request.contextPath}');
+            });
+        </script>
+    </ui:define>
+</ui:composition>

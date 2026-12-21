@@ -1,6 +1,6 @@
 @echo off
 setlocal
-rem Cree la base smartpark, les 30 tables et le jeu d'essai.
+rem Cree la base smartpark, les 33 tables, une vue et le jeu d'essai.
 cd /d "%~dp0..\database"
 set "MYSQL=mysql"
 where mysql >nul 2>nul

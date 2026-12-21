@@ -1,13 +1,254 @@
 <ui:composition xmlns="http://www.w3.org/1999/xhtml"
-                xmlns:h="jakarta.faces.html" xmlns:ui="jakarta.faces.facelets" xmlns:f="jakarta.faces.core" xmlns:p="http://primefaces.org/ui"
+                xmlns:h="jakarta.faces.html" xmlns:ui="jakarta.faces.facelets" xmlns:f="jakarta.faces.core"
+                xmlns:p="http://primefaces.org/ui" xmlns:a="jakarta.faces.passthrough"
                 template="/WEB-INF/templates/layout.xhtml">
-    <ui:param name="pageTitle" value="Incidents"/>
+    <!-- M3 - Incidents à traiter (gestionnaire). Responsable : Idriss. Bean : incidentBean -->
+    <ui:param name="pageTitle" value="#{m03['incidents.title']}"/>
     <ui:define name="head">
+        <h:outputStylesheet library="css" name="m02.css"/>
         <h:outputStylesheet library="css" name="m03.css"/>
     </ui:define>
     <ui:define name="content">
-        <h1>Incidents</h1>
-        <p class="todo"><strong>À développer</strong> · M3 · Idriss · Sprint 3</p>
-        <p>Incidents et alertes à traiter.</p>
+        <p:growl id="growl" showDetail="true" life="5000"/>
+
+        <div class="sp-header">
+            <div>
+                <h1>#{m03['incidents.title']}</h1>
+                <p>#{m03['incidents.subtitle']}</p>
+            </div>
+            <h:form styleClass="sp-actions">
+                <p:commandButton value="#{m03['incidents.report']}" icon="pi pi-flag" styleClass="ui-button-outlined"
+                                 process="@this" update=":reportForm" oncomplete="PF('reportDialog').show()"/>
+            </h:form>
+        </div>
+
+        <h:panelGroup id="kpis" layout="block" styleClass="sp-kpis">
+            <div class="sp-kpi is-red">
+                <span class="sp-kpi-label">#{m03['incident.status.OPEN']}</span>
+                <span class="sp-kpi-value">#{incidentBean.count('OPEN')}</span>
+                <span class="sp-kpi-hint">#{m03['kpi.open.hint']}</span>
+            </div>
+            <div class="sp-kpi is-amber">
+                <span class="sp-kpi-label">#{m03['incident.status.IN_PROGRESS']}</span>
+                <span class="sp-kpi-value">#{incidentBean.count('IN_PROGRESS')}</span>
+                <span class="sp-kpi-hint">#{m03['kpi.progress.hint']}</span>
+            </div>
+            <div class="sp-kpi is-green">
+                <span class="sp-kpi-label">#{m03['incident.status.CLOSED']}</span>
+                <span class="sp-kpi-value">#{incidentBean.count('CLOSED')}</span>
+                <span class="sp-kpi-hint">#{m03['kpi.closed.hint']}</span>
+            </div>
+        </h:panelGroup>
+
+        <h:form id="listForm">
+            <div class="sp-panel">
+                <div class="sp-filters">
+                    <div class="sp-filter is-wide">
+                        <p:outputLabel for="search" value="#{m03['filter.search']}"/>
+                        <p:inputText id="search" value="#{incidentBean.search}" a:placeholder="#{m03['filter.search.incident']}">
+                            <p:ajax event="keyup" delay="350" update="table"/>
+                        </p:inputText>
+                    </div>
+                    <div class="sp-filter">
+                        <p:outputLabel for="parking" value="#{m03['filter.parking']}"/>
+                        <p:selectOneMenu id="parking" value="#{incidentBean.parkingId}" filter="true" filterMatchMode="contains">
+                            <f:selectItem itemLabel="#{m03['filter.all']}" noSelectionOption="true"/>
+                            <f:selectItems value="#{incidentBean.parkings}" var="pk" itemValue="#{pk.id}" itemLabel="#{pk.name}"/>
+                            <p:ajax update="table :kpis"/>
+                        </p:selectOneMenu>
+                    </div>
+                    <div class="sp-filter">
+                        <p:outputLabel for="status" value="#{m03['filter.status']}"/>
+                        <p:selectOneMenu id="status" value="#{incidentBean.statusFilter}">
+                            <f:selectItem itemValue="" itemLabel="#{m03['filter.unresolved']}"/>
+                            <f:selectItem itemValue="ALL" itemLabel="#{m03['filter.all']}"/>
+                            <f:selectItem itemValue="OPEN" itemLabel="#{m03['incident.status.OPEN']}"/>
+                            <f:selectItem itemValue="IN_PROGRESS" itemLabel="#{m03['incident.status.IN_PROGRESS']}"/>
+                            <f:selectItem itemValue="CLOSED" itemLabel="#{m03['incident.status.CLOSED']}"/>
+                            <p:ajax update="table"/>
+                        </p:selectOneMenu>
+                    </div>
+                    <div class="sp-filter">
+                        <p:outputLabel for="type" value="#{m03['filter.type']}"/>
+                        <p:selectOneMenu id="type" value="#{incidentBean.typeFilter}">
+                            <f:selectItem itemValue="" itemLabel="#{m03['filter.all']}"/>
+                            <f:selectItem itemValue="SENSOR_OFFLINE" itemLabel="#{m03['incident.type.SENSOR_OFFLINE']}"/>
+                            <f:selectItem itemValue="SENSOR_ANOMALY" itemLabel="#{m03['incident.type.SENSOR_ANOMALY']}"/>
+                            <f:selectItem itemValue="INCONSISTENCY" itemLabel="#{m03['incident.type.INCONSISTENCY']}"/>
+                            <f:selectItem itemValue="UNAUTHORIZED_ACCESS" itemLabel="#{m03['incident.type.UNAUTHORIZED_ACCESS']}"/>
+                            <f:selectItem itemValue="OTHER" itemLabel="#{m03['incident.type.OTHER']}"/>
+                            <p:ajax update="table"/>
+                        </p:selectOneMenu>
+                    </div>
+                </div>
+
+                <p:dataTable id="table" var="i" value="#{incidentBean.incidents}" styleClass="sp-table" reflow="true"
+                             paginator="true" rows="15" paginatorPosition="bottom" rowsPerPageTemplate="15,30,60"
+                             paginatorTemplate="{CurrentPageReport} {FirstPageLink} {PreviousPageLink} {PageLinks} {NextPageLink} {LastPageLink} {RowsPerPageDropdown}"
+                             currentPageReportTemplate="{startRecord}-{endRecord} / {totalRecords}"
+                             sortBy="#{i.createdAt}" sortOrder="descending">
+                    <f:facet name="emptyMessage">
+                        <div class="sp-empty"><strong>#{m03['incidents.empty']}</strong>#{m03['incidents.empty.hint']}</div>
+                    </f:facet>
+                    <p:column headerText="#{m03['col.number']}" sortBy="#{i.id}" styleClass="sp-mono" priority="4">N° #{i.id}</p:column>
+                    <p:column headerText="#{m03['col.date']}" sortBy="#{i.createdAt}">
+                        <h:outputText value="#{i.createdAt}"><f:convertDateTime type="localDateTime" pattern="dd/MM/yyyy HH:mm"/></h:outputText>
+                    </p:column>
+                    <p:column headerText="#{m03['col.type']}" sortBy="#{i.type}">
+                        <span class="m03-type">#{m03['incident.type.'.concat(i.type)]}</span>
+                        <span class="sp-cell-sub m03-desc" title="#{i.description}">#{i.description}</span>
+                    </p:column>
+                    <p:column headerText="#{m03['col.location']}" priority="3">
+                        <span class="sp-cell-main">#{i.parking.name}</span>
+                        <span class="sp-cell-sub">
+                            <h:outputText value="#{m03['col.spot']} #{i.spot.number}" rendered="#{i.spot ne null}"/>
+                            <h:outputText value=" · #{m03['col.sensor']} #{i.sensor.code}" rendered="#{i.sensor ne null}"/>
+                        </span>
+                    </p:column>
+                    <p:column headerText="#{m03['col.status']}" sortBy="#{i.status}">
+                        <h:outputText styleClass="sp-badge #{i.status eq 'OPEN' ? 'is-red' : (i.status eq 'IN_PROGRESS' ? 'is-amber' : 'is-green')}"
+                                      value="#{m03['incident.status.'.concat(i.status)]}"/>
+                        <span class="sp-cell-sub">#{i.assignedTo.fullName}</span>
+                    </p:column>
+                    <p:column headerText="#{m03['col.actions']}">
+                        <div class="sp-row-actions">
+                            <p:commandButton icon="pi pi-eye" styleClass="ui-button-flat" title="#{m03['action.details']}"
+                                             action="#{incidentBean.select(i)}" process="@this"
+                                             update=":detailForm" oncomplete="PF('detailDialog').show()"/>
+                            <p:commandButton icon="pi pi-user-edit" styleClass="ui-button-flat ui-button-warning"
+                                             title="#{m03['action.takeCharge']}" rendered="#{i.status eq 'OPEN'}"
+                                             action="#{incidentBean.takeCharge(i)}" process="@this"
+                                             update=":listForm:table :kpis :growl"/>
+                            <p:commandButton icon="pi pi-check-circle" styleClass="ui-button-flat ui-button-success"
+                                             title="#{m03['action.close']}" rendered="#{i.status ne 'CLOSED'}"
+                                             action="#{incidentBean.select(i)}" process="@this"
+                                             update=":closeForm" oncomplete="PF('closeDialog').show()"/>
+                        </div>
+                    </p:column>
+                </p:dataTable>
+            </div>
+            <!-- Nouveaux incidents remontés par les capteurs ou les agents -->
+            <p:poll interval="30" process="@this" update="table :kpis"/>
+        </h:form>
+
+        <!-- Détail -->
+        <p:dialog widgetVar="detailDialog" header="#{m03['detail.incident']}" modal="true" responsive="true" width="680"
+                  styleClass="sp-dialog" closeOnEscape="true">
+            <h:form id="detailForm">
+                <ui:param name="inc" value="#{incidentBean.selected}"/>
+                <h:panelGroup layout="block" rendered="#{inc ne null}">
+                    <div class="sp-actions" style="margin-bottom: .75rem">
+                        <span class="sp-mono">N° #{inc.id}</span>
+                        <h:outputText styleClass="sp-badge #{inc.status eq 'OPEN' ? 'is-red' : (inc.status eq 'IN_PROGRESS' ? 'is-amber' : 'is-green')}"
+                                      value="#{m03['incident.status.'.concat(inc.status)]}"/>
+                        <span class="m03-type">#{m03['incident.type.'.concat(inc.type)]}</span>
+                    </div>
+                    <p class="m03-incident-desc">#{inc.description}</p>
+                    <dl class="sp-dl">
+                        <dt>#{m03['col.parking']}</dt><dd>#{inc.parking.name}</dd>
+                        <dt>#{m03['col.spot']}</dt><dd>#{inc.spot ne null ? inc.spot.number : '—'}</dd>
+                        <dt>#{m03['col.sensor']}</dt><dd>#{inc.sensor ne null ? inc.sensor.code : '—'}</dd>
+                        <dt>#{m03['col.reservation']}</dt><dd>#{inc.reservationId ne null ? 'N° '.concat(inc.reservationId) : '—'}</dd>
+                        <dt>#{m03['col.reportedBy']}</dt><dd>#{inc.reportedBy ne null ? inc.reportedBy.fullName : m03['system']}</dd>
+                        <dt>#{m03['col.assignedTo']}</dt><dd>#{inc.assignedTo ne null ? inc.assignedTo.fullName : '—'}</dd>
+                    </dl>
+                    <h3 class="m03-subtitle">#{m03['detail.timeline']}</h3>
+                    <ul class="m03-timeline">
+                        <li>#{m03['timeline.created']}
+                            <time><h:outputText value="#{inc.createdAt}"><f:convertDateTime type="localDateTime" pattern="dd/MM/yyyy HH:mm"/></h:outputText></time></li>
+                        <h:panelGroup rendered="#{inc.updatedAt ne null and inc.status ne 'OPEN'}">
+                            <li>#{m03['timeline.updated']}
+                                <time><h:outputText value="#{inc.updatedAt}"><f:convertDateTime type="localDateTime" pattern="dd/MM/yyyy HH:mm"/></h:outputText></time></li>
+                        </h:panelGroup>
+                        <h:panelGroup rendered="#{inc.closedAt ne null}">
+                            <li>#{m03['timeline.closed']} #{inc.closedBy.fullName}
+                                <time><h:outputText value="#{inc.closedAt}"><f:convertDateTime type="localDateTime" pattern="dd/MM/yyyy HH:mm"/></h:outputText></time>
+                                <h:outputText value="#{inc.resolution}" styleClass="sp-cell-sub" rendered="#{not empty inc.resolution}"/>
+                            </li>
+                        </h:panelGroup>
+                    </ul>
+                    <div class="sp-form-actions">
+                        <p:linkButton outcome="/manager/spots" value="#{m03['action.openGrid']}" icon="pi pi-th-large"
+                                      styleClass="ui-button-outlined">
+                            <f:param name="parking" value="#{inc.parking.id}"/>
+                        </p:linkButton>
+                        <p:commandButton value="#{m03['action.takeCharge']}" icon="pi pi-user-edit" styleClass="ui-button-warning"
+                                         rendered="#{inc.status eq 'OPEN'}" action="#{incidentBean.takeCharge(inc)}"
+                                         process="@this" update="@form :listForm:table :kpis :growl"/>
+                        <p:commandButton value="#{m03['action.close']}" icon="pi pi-check" styleClass="ui-button-success"
+                                         rendered="#{inc.status ne 'CLOSED'}" process="@this" update=":closeForm"
+                                         oncomplete="PF('detailDialog').hide(); PF('closeDialog').show()"/>
+                    </div>
+                </h:panelGroup>
+            </h:form>
+        </p:dialog>
+
+        <!-- Clôture -->
+        <p:dialog widgetVar="closeDialog" header="#{m03['close.title']}" modal="true" responsive="true" width="520"
+                  styleClass="sp-dialog" closeOnEscape="true">
+            <h:form id="closeForm">
+                <p class="sp-muted">#{m03['close.hint']} <b>N° #{incidentBean.selected.id}</b></p>
+                <div class="sp-field">
+                    <p:outputLabel for="resolution" value="#{m03['close.resolution']}" styleClass="sp-required"/>
+                    <p:inputTextarea id="resolution" value="#{incidentBean.resolution}" rows="4" maxlength="500"
+                                     counter="resCounter" counterTemplate="#{m03['counter']}" autoResize="false"
+                                     required="true" requiredMessage="#{m03['error.resolution']}"/>
+                    <h:outputText id="resCounter" styleClass="sp-help"/>
+                    <p:message for="resolution"/>
+                </div>
+                <div class="sp-form-actions">
+                    <p:commandButton value="#{m03['action.cancel']}" type="button" styleClass="ui-button-secondary ui-button-outlined"
+                                     onclick="PF('closeDialog').hide()"/>
+                    <p:commandButton value="#{m03['action.close']}" icon="pi pi-check" styleClass="ui-button-success"
+                                     action="#{incidentBean.close}" process="@form" update="@form :listForm:table :kpis :growl"
+                                     oncomplete="if (args &amp;&amp; !args.validationFailed) PF('closeDialog').hide()"/>
+                </div>
+            </h:form>
+        </p:dialog>
+
+        <!-- Signalement manuel -->
+        <p:dialog widgetVar="reportDialog" header="#{m03['incidents.report']}" modal="true" responsive="true" width="560"
+                  styleClass="sp-dialog" closeOnEscape="true">
+            <h:form id="reportForm">
+                <div class="sp-form">
+                    <div class="sp-field">
+                        <p:outputLabel for="rparking" value="#{m03['col.parking']}" styleClass="sp-required"/>
+                        <p:selectOneMenu id="rparking" value="#{incidentBean.draft.parkingId}" required="true"
+                                         requiredMessage="#{m03['error.parking']}">
+                            <f:selectItem itemLabel="#{m03['filter.parking.choose']}" noSelectionOption="true"/>
+                            <f:selectItems value="#{incidentBean.parkings}" var="pk" itemValue="#{pk.id}" itemLabel="#{pk.name}"/>
+                        </p:selectOneMenu>
+                        <p:message for="rparking"/>
+                    </div>
+                    <div class="sp-field">
+                        <p:outputLabel for="rtype" value="#{m03['col.type']}" styleClass="sp-required"/>
+                        <p:selectOneMenu id="rtype" value="#{incidentBean.draft.type}" required="true">
+                            <f:selectItem itemValue="OTHER" itemLabel="#{m03['incident.type.OTHER']}"/>
+                            <f:selectItem itemValue="INCONSISTENCY" itemLabel="#{m03['incident.type.INCONSISTENCY']}"/>
+                            <f:selectItem itemValue="SENSOR_ANOMALY" itemLabel="#{m03['incident.type.SENSOR_ANOMALY']}"/>
+                            <f:selectItem itemValue="UNAUTHORIZED_ACCESS" itemLabel="#{m03['incident.type.UNAUTHORIZED_ACCESS']}"/>
+                        </p:selectOneMenu>
+                    </div>
+                    <div class="sp-field">
+                        <p:outputLabel for="rspot" value="#{m03['report.spot']}"/>
+                        <p:inputText id="rspot" value="#{incidentBean.draft.spotNumber}" maxlength="10" a:placeholder="B-012"/>
+                        <span class="sp-help">#{m03['report.spot.help']}</span>
+                    </div>
+                    <div class="sp-field is-full">
+                        <p:outputLabel for="rdesc" value="#{m03['report.description']}" styleClass="sp-required"/>
+                        <p:inputTextarea id="rdesc" value="#{incidentBean.draft.description}" rows="4" maxlength="500"
+                                         required="true" requiredMessage="#{m03['error.description']}"/>
+                        <p:message for="rdesc"/>
+                    </div>
+                </div>
+                <div class="sp-form-actions">
+                    <p:commandButton value="#{m03['action.cancel']}" type="button" styleClass="ui-button-secondary ui-button-outlined"
+                                     onclick="PF('reportDialog').hide()"/>
+                    <p:commandButton value="#{m03['report.submit']}" icon="pi pi-send" action="#{incidentBean.report}"
+                                     process="@form" update="@form :listForm:table :kpis :growl"
+                                     oncomplete="if (args &amp;&amp; !args.validationFailed) PF('reportDialog').hide()"/>
+                </div>
+            </h:form>
+        </p:dialog>
     </ui:define>
 </ui:composition>

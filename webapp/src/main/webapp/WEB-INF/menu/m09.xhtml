@@ -3,4 +3,7 @@
     <!-- Menu de M9 - Notifications. Modifié par : Ahmed (conducteur) et Idriss (gestionnaire) -->
     <h:link outcome="/driver/notifications" value="Notifications" styleClass="menu-link"
             rendered="#{sessionBean.hasRole('DRIVER')}"/>
+    <!-- Partie gestionnaire (Idriss) -->
+    <h:link outcome="/manager/alerts" value="#{m09_manager['menu.alerts']}" styleClass="menu-link"
+            rendered="#{sessionBean.hasRole('ADMIN') or sessionBean.hasRole('MANAGER')}"/>
 </ui:fragment>

@@ -89,11 +89,11 @@ class ReservationServiceTest {
         lenient().when(lookups.weights(any())).thenReturn(new Weights("Équilibré", 0.35, 0.30, 0.15, 0.20));
         lenient().when(parkingQuery.findById(1)).thenReturn(Optional.of(new ParkingSummary(1, "Gare", "Av.", 31.6, -8.0, 10)));
         lenient().when(parkingQuery.findSpots(1)).thenReturn(List.of(
-                new SpotSummary(10, 1, "A-10", SpotCategory.STANDARD, 0, 10, SpotStatus.LIBRE),
-                new SpotSummary(11, 1, "A-11", SpotCategory.STANDARD, 0, 40, SpotStatus.LIBRE),
-                new SpotSummary(12, 1, "A-12", SpotCategory.STANDARD, 0, 70, SpotStatus.LIBRE),
-                new SpotSummary(13, 1, "A-13", SpotCategory.STANDARD, 0, 90, SpotStatus.INDISPONIBLE),
-                new SpotSummary(1, 1, "A-01", SpotCategory.PMR, 0, 0, SpotStatus.LIBRE)));
+                new SpotSummary(10, 1, 1, "A-10", SpotCategory.STANDARD, SpotStatus.LIBRE, 10, true),
+                new SpotSummary(11, 1, 1, "A-11", SpotCategory.STANDARD, SpotStatus.LIBRE, 40, true),
+                new SpotSummary(12, 1, 1, "A-12", SpotCategory.STANDARD, SpotStatus.LIBRE, 70, true),
+                new SpotSummary(13, 1, 1, "A-13", SpotCategory.STANDARD, SpotStatus.INDISPONIBLE, 90, true),
+                new SpotSummary(1, 1, 1, "A-01", SpotCategory.PMR, SpotStatus.LIBRE, 0, true)));
         lenient().when(pricingService.quote(anyLong(), any(), any(), any(), anyLong()))
                 .thenReturn(new Quote(5, new BigDecimal("8.00"), new BigDecimal("16.00")));
         lenient().when(repository.claimKey(anyLong(), anyString(), anyString(), any())).thenReturn(true);
@@ -264,7 +264,7 @@ class ReservationServiceTest {
     /** Deux demandes simultanées sur la dernière place : le verrou les fait passer l'une après l'autre, une seule gagne. */
     @Test
     void twoSimultaneousRequestsOnTheLastSpotGiveOneReservationAndOne409() throws Exception {
-        when(parkingQuery.findSpots(1)).thenReturn(List.of(new SpotSummary(10, 1, "A-10", SpotCategory.STANDARD, 0, 10, SpotStatus.LIBRE)));
+        when(parkingQuery.findSpots(1)).thenReturn(List.of(new SpotSummary(10, 1, 1, "A-10", SpotCategory.STANDARD, SpotStatus.LIBRE, 10, true)));
         when(lookups.lockVehicle(anyLong(), anyLong())).thenReturn(Optional.of(SpotCategory.STANDARD));
         List<Reservation> booked = Collections.synchronizedList(new ArrayList<>());
         Object spotLock = new Object();

@@ -123,7 +123,8 @@ public class ReservationService {
             if (request.latitude() == null || request.longitude() == null) {
                 throw invalid("Indiquez votre position ou choisissez un parking");
             }
-            chosen = parkingQuery.findNearby(request.latitude(), request.longitude(), radius(request.radiusMeters()), category);
+            // Toutes catégories : M2 écarterait sinon un parking sans place libre maintenant, alors qu'on réserve pour plus tard
+            chosen = parkingQuery.findNearby(request.latitude(), request.longitude(), radius(request.radiusMeters()), null);
         }
 
         List<Candidate> candidates = new ArrayList<>();

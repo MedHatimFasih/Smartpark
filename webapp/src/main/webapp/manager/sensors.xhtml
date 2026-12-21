@@ -1,13 +1,317 @@
 <ui:composition xmlns="http://www.w3.org/1999/xhtml"
-                xmlns:h="jakarta.faces.html" xmlns:ui="jakarta.faces.facelets" xmlns:f="jakarta.faces.core" xmlns:p="http://primefaces.org/ui"
+                xmlns:h="jakarta.faces.html" xmlns:ui="jakarta.faces.facelets" xmlns:f="jakarta.faces.core"
+                xmlns:p="http://primefaces.org/ui" xmlns:a="jakarta.faces.passthrough"
                 template="/WEB-INF/templates/layout.xhtml">
-    <ui:param name="pageTitle" value="Capteurs"/>
+    <!-- M4 - Capteurs : état, association aux places, mesures, messages rejetés. Responsable : Idriss. Bean : sensorBean -->
+    <ui:param name="pageTitle" value="#{m04['sensors.title']}"/>
     <ui:define name="head">
+        <h:outputStylesheet library="css" name="m02.css"/>
         <h:outputStylesheet library="css" name="m04.css"/>
     </ui:define>
     <ui:define name="content">
-        <h1>Capteurs</h1>
-        <p class="todo"><strong>À développer</strong> · M4 · Idriss · Sprint 4</p>
-        <p>État, association et mesures des capteurs.</p>
+        <p:growl id="growl" showDetail="true" life="5000"/>
+
+        <div class="sp-header">
+            <div>
+                <h1>#{m04['sensors.title']}</h1>
+                <p>#{m04['sensors.subtitle']}</p>
+            </div>
+            <h:form styleClass="sp-actions">
+                <p:commandButton value="#{m04['sensors.register']}" icon="pi pi-plus" process="@this"
+                                 update=":registerForm" oncomplete="PF('registerDialog').show()"/>
+            </h:form>
+        </div>
+
+        <h:panelGroup id="kpis" layout="block" styleClass="sp-kpis">
+            <div class="sp-kpi">
+                <span class="sp-kpi-label">#{m04['kpi.total']}</span>
+                <span class="sp-kpi-value">#{sensorBean.total}</span>
+            </div>
+            <div class="sp-kpi is-green">
+                <span class="sp-kpi-label">#{m04['status.ONLINE']}</span>
+                <span class="sp-kpi-value">#{sensorBean.online}</span>
+                <span class="sp-kpi-hint">#{m04['kpi.online.hint']}</span>
+            </div>
+            <div class="sp-kpi is-red">
+                <span class="sp-kpi-label">#{m04['status.OFFLINE']}</span>
+                <span class="sp-kpi-value">#{sensorBean.offline}</span>
+                <span class="sp-kpi-hint">#{m04['kpi.offline.hint']}</span>
+            </div>
+            <div class="sp-kpi is-amber">
+                <span class="sp-kpi-label">#{m04['kpi.battery']}</span>
+                <span class="sp-kpi-value">#{sensorBean.lowBattery}</span>
+                <span class="sp-kpi-hint">#{m04['kpi.battery.hint']}</span>
+            </div>
+        </h:panelGroup>
+
+        <h:form id="listForm">
+            <p:tabView styleClass="sp-tabs" dynamic="true" cache="false">
+                <!-- Capteurs -->
+                <p:tab title="#{m04['tab.sensors']}">
+                    <div class="sp-panel">
+                        <div class="sp-filters">
+                            <div class="sp-filter is-wide">
+                                <p:outputLabel for="search" value="#{m04['filter.search']}"/>
+                                <p:inputText id="search" value="#{sensorBean.search}" a:placeholder="#{m04['filter.search.placeholder']}">
+                                    <p:ajax event="keyup" delay="350" update="table"/>
+                                </p:inputText>
+                            </div>
+                            <div class="sp-filter">
+                                <p:outputLabel for="parking" value="#{m04['filter.parking']}"/>
+                                <p:selectOneMenu id="parking" value="#{sensorBean.parkingId}" filter="true" filterMatchMode="contains">
+                                    <f:selectItem itemLabel="#{m04['filter.all']}" noSelectionOption="true"/>
+                                    <f:selectItems value="#{sensorBean.parkings}" var="pk" itemValue="#{pk.id}" itemLabel="#{pk.name}"/>
+                                    <p:ajax update="table :kpis"/>
+                                </p:selectOneMenu>
+                            </div>
+                            <div class="sp-filter">
+                                <p:outputLabel for="status" value="#{m04['filter.status']}"/>
+                                <p:selectOneMenu id="status" value="#{sensorBean.statusFilter}">
+                                    <f:selectItem itemValue="" itemLabel="#{m04['filter.all']}"/>
+                                    <f:selectItem itemValue="ONLINE" itemLabel="#{m04['status.ONLINE']}"/>
+                                    <f:selectItem itemValue="OFFLINE" itemLabel="#{m04['status.OFFLINE']}"/>
+                                    <p:ajax update="table"/>
+                                </p:selectOneMenu>
+                            </div>
+                            <div class="sp-filter">
+                                <p:outputLabel for="assignment" value="#{m04['filter.assignment']}"/>
+                                <p:selectOneMenu id="assignment" value="#{sensorBean.assignmentFilter}">
+                                    <f:selectItem itemValue="" itemLabel="#{m04['filter.all']}"/>
+                                    <f:selectItem itemValue="ASSIGNED" itemLabel="#{m04['assignment.ASSIGNED']}"/>
+                                    <f:selectItem itemValue="FREE" itemLabel="#{m04['assignment.FREE']}"/>
+                                    <p:ajax update="table"/>
+                                </p:selectOneMenu>
+                            </div>
+                        </div>
+
+                        <p:dataTable id="table" var="s" value="#{sensorBean.sensors}" styleClass="sp-table" reflow="true"
+                                     paginator="true" rows="15" paginatorPosition="bottom" rowsPerPageTemplate="15,30,60"
+                                     paginatorTemplate="{CurrentPageReport} {FirstPageLink} {PreviousPageLink} {PageLinks} {NextPageLink} {LastPageLink} {RowsPerPageDropdown}"
+                                     currentPageReportTemplate="{startRecord}-{endRecord} / {totalRecords}">
+                            <f:facet name="emptyMessage">
+                                <div class="sp-empty"><strong>#{m04['sensors.empty']}</strong>#{m04['sensors.empty.hint']}</div>
+                            </f:facet>
+                            <p:column headerText="#{m04['col.code']}" sortBy="#{s.code}">
+                                <span class="sp-cell-main sp-mono">#{s.code}</span>
+                            </p:column>
+                            <p:column headerText="#{m04['col.status']}" sortBy="#{s.status}">
+                                <h:outputText styleClass="sp-badge #{s.status eq 'ONLINE' ? 'is-green' : 'is-red'}"
+                                              value="#{m04['status.'.concat(s.status)]}"/>
+                            </p:column>
+                            <p:column headerText="#{m04['col.spot']}" sortBy="#{s.spot.number}">
+                                <h:panelGroup rendered="#{s.spot ne null}">
+                                    <span class="sp-cell-main">#{s.spot.number}</span>
+                                    <span class="sp-cell-sub">#{s.spot.zone.parking.name} · #{s.spot.zone.code}</span>
+                                </h:panelGroup>
+                                <h:outputText value="#{m04['assignment.FREE']}" styleClass="sp-badge no-dot is-grey" rendered="#{s.spot eq null}"/>
+                            </p:column>
+                            <p:column headerText="#{m04['col.battery']}" sortBy="#{s.battery}" priority="3">
+                                <ui:fragment rendered="#{s.battery ne null}">
+                                    <div class="sp-meter">
+                                        <span class="sp-meter-track"><span class="sp-meter-fill #{s.battery lt 20 ? 'is-red' : (s.battery lt 40 ? 'is-amber' : '')}" style="width: #{s.battery}%"></span></span>
+                                        <span class="sp-meter-text">#{s.battery} %</span>
+                                    </div>
+                                </ui:fragment>
+                                <h:outputText value="—" styleClass="sp-muted" rendered="#{s.battery eq null}"/>
+                            </p:column>
+                            <p:column headerText="#{m04['col.lastSeen']}" sortBy="#{s.lastSeenAt}" priority="4">
+                                <h:outputText value="#{s.lastSeenAt}" rendered="#{s.lastSeenAt ne null}">
+                                    <f:convertDateTime type="localDateTime" pattern="dd/MM/yyyy HH:mm:ss"/>
+                                </h:outputText>
+                                <h:outputText value="#{m04['never']}" styleClass="sp-muted" rendered="#{s.lastSeenAt eq null}"/>
+                            </p:column>
+                            <p:column headerText="#{m04['col.actions']}">
+                                <div class="sp-row-actions">
+                                    <p:commandButton icon="pi pi-chart-line" styleClass="ui-button-flat" title="#{m04['action.details']}"
+                                                     action="#{sensorBean.select(s)}" process="@this"
+                                                     update=":detailForm" oncomplete="PF('detailDialog').show()"/>
+                                    <p:commandButton icon="pi pi-link" styleClass="ui-button-flat" title="#{m04['action.assign']}"
+                                                     rendered="#{s.spot eq null}" action="#{sensorBean.select(s)}" process="@this"
+                                                     update=":assignForm" oncomplete="PF('assignDialog').show()"/>
+                                    <p:commandButton icon="pi pi-times-circle" styleClass="ui-button-flat ui-button-danger"
+                                                     title="#{m04['action.unassign']}" rendered="#{s.spot ne null}"
+                                                     action="#{sensorBean.unassign(s)}" process="@this"
+                                                     update=":listForm :kpis :growl">
+                                        <p:confirm header="#{m04['confirm.title']}" message="#{m04['confirm.unassign']}"
+                                                   icon="pi pi-exclamation-triangle"/>
+                                    </p:commandButton>
+                                </div>
+                            </p:column>
+                        </p:dataTable>
+                    </div>
+                </p:tab>
+
+                <!-- Messages rejetés -->
+                <p:tab title="#{m04['tab.rejected']}">
+                    <div class="sp-panel">
+                        <div class="sp-panel-head">
+                            <h2>#{m04['rejected.title']}</h2>
+                            <small>#{m04['rejected.hint']}</small>
+                        </div>
+                        <p:dataTable var="r" value="#{sensorBean.rejectedMessages}" styleClass="sp-table" reflow="true"
+                                     paginator="true" rows="20" paginatorPosition="bottom" paginatorAlwaysVisible="false"
+                                     emptyMessage="#{m04['rejected.empty']}">
+                            <p:column headerText="#{m04['col.receivedAt']}" sortBy="#{r.receivedAt}">
+                                <h:outputText value="#{r.receivedAt}"><f:convertDateTime type="localDateTime" pattern="dd/MM/yyyy HH:mm:ss"/></h:outputText>
+                            </p:column>
+                            <p:column headerText="#{m04['col.reason']}" sortBy="#{r.reason}">
+                                <h:outputText styleClass="sp-badge is-amber" value="#{m04['reason.'.concat(r.reason)]}"/>
+                            </p:column>
+                            <p:column headerText="#{m04['col.code']}">
+                                <span class="sp-mono">#{empty r.sensorCode ? '—' : r.sensorCode}</span>
+                            </p:column>
+                            <p:column headerText="#{m04['col.topic']}" priority="3">
+                                <span class="sp-mono">#{r.topic}</span>
+                            </p:column>
+                            <p:column headerText="#{m04['col.payload']}" priority="4">
+                                <code class="m04-payload" title="#{r.payload}">#{r.payload}</code>
+                            </p:column>
+                        </p:dataTable>
+                    </div>
+                </p:tab>
+            </p:tabView>
+            <!-- États ONLINE / OFFLINE rafraîchis régulièrement (signal de vie toutes les 30 s) -->
+            <p:poll interval="30" process="@this" update=":kpis"/>
+        </h:form>
+
+        <!-- Détail et mesures -->
+        <p:dialog widgetVar="detailDialog" header="#{m04['detail.title']}" modal="true" responsive="true" width="760"
+                  styleClass="sp-dialog" closeOnEscape="true">
+            <h:form id="detailForm">
+                <ui:param name="sel" value="#{sensorBean.selected}"/>
+                <h:panelGroup layout="block" rendered="#{sel ne null}">
+                    <div class="m04-detail-head">
+                        <div>
+                            <span class="sp-mono sp-cell-main">#{sel.code}</span>
+                            <h:outputText styleClass="sp-badge #{sel.status eq 'ONLINE' ? 'is-green' : 'is-red'}"
+                                          value="#{m04['status.'.concat(sel.status)]}"/>
+                        </div>
+                        <dl class="sp-dl">
+                            <dt>#{m04['col.spot']}</dt>
+                            <dd>#{sel.spot ne null ? sel.spot.number.concat(' · ').concat(sel.spot.zone.parking.name) : m04['assignment.FREE']}</dd>
+                            <dt>#{m04['col.battery']}</dt>
+                            <dd>#{sel.battery ne null ? sel.battery.toString().concat(' %') : '—'}</dd>
+                            <dt>#{m04['col.lastSeen']}</dt>
+                            <dd><h:outputText value="#{sel.lastSeenAt}"><f:convertDateTime type="localDateTime" pattern="dd/MM/yyyy HH:mm:ss"/></h:outputText></dd>
+                            <dt>#{m04['col.createdAt']}</dt>
+                            <dd><h:outputText value="#{sel.createdAt}"><f:convertDateTime type="localDateTime" pattern="dd/MM/yyyy"/></h:outputText></dd>
+                        </dl>
+                    </div>
+
+                    <p:tabView styleClass="sp-tabs">
+                        <p:tab title="#{m04['tab.measures']}">
+                            <p:dataTable var="m" value="#{sensorBean.measurements}" styleClass="sp-table" reflow="true"
+                                         paginator="true" rows="10" paginatorPosition="bottom" paginatorAlwaysVisible="false"
+                                         emptyMessage="#{m04['measures.empty']}">
+                                <p:column headerText="#{m04['col.measuredAt']}">
+                                    <h:outputText value="#{m.measuredAt}"><f:convertDateTime type="localDateTime" pattern="dd/MM/yyyy HH:mm:ss"/></h:outputText>
+                                </p:column>
+                                <p:column headerText="#{m04['col.value']}">
+                                    <h:outputText styleClass="sp-badge #{m.occupied ? 'is-red' : 'is-green'}"
+                                                  value="#{m.occupied ? m04['measure.occupied'] : m04['measure.free']}"/>
+                                </p:column>
+                                <p:column headerText="#{m04['col.battery']}" styleClass="sp-num">
+                                    #{m.battery ne null ? m.battery.toString().concat(' %') : '—'}
+                                </p:column>
+                                <p:column headerText="#{m04['col.delay']}" styleClass="sp-num" priority="3">
+                                    <h:outputText value="#{m04['col.receivedAt']} "/>
+                                    <h:outputText value="#{m.receivedAt}"><f:convertDateTime type="localDateTime" pattern="HH:mm:ss"/></h:outputText>
+                                </p:column>
+                            </p:dataTable>
+                            <p class="sp-help sp-muted">#{m04['measures.retention']}</p>
+                        </p:tab>
+                        <p:tab title="#{m04['tab.assignments']}">
+                            <p:dataTable var="as" value="#{sensorBean.assignments}" styleClass="sp-table" reflow="true"
+                                         emptyMessage="#{m04['assignments.empty']}">
+                                <p:column headerText="#{m04['col.spot']}">
+                                    <span class="sp-cell-main">#{as.spot.number}</span>
+                                    <span class="sp-cell-sub">#{as.spot.zone.parking.name}</span>
+                                </p:column>
+                                <p:column headerText="#{m04['col.from']}">
+                                    <h:outputText value="#{as.assignedAt}"><f:convertDateTime type="localDateTime" pattern="dd/MM/yyyy HH:mm"/></h:outputText>
+                                </p:column>
+                                <p:column headerText="#{m04['col.to']}">
+                                    <h:outputText value="#{as.unassignedAt}" rendered="#{as.unassignedAt ne null}">
+                                        <f:convertDateTime type="localDateTime" pattern="dd/MM/yyyy HH:mm"/>
+                                    </h:outputText>
+                                    <h:outputText value="#{m04['assignments.current']}" styleClass="sp-badge is-green"
+                                                  rendered="#{as.unassignedAt eq null}"/>
+                                </p:column>
+                                <p:column headerText="#{m04['col.by']}" priority="3">
+                                    #{as.assignedBy ne null ? as.assignedBy.fullName : m04['system']}
+                                </p:column>
+                            </p:dataTable>
+                        </p:tab>
+                    </p:tabView>
+                </h:panelGroup>
+            </h:form>
+        </p:dialog>
+
+        <!-- Association à une place -->
+        <p:dialog widgetVar="assignDialog" header="#{m04['assign.title']}" modal="true" responsive="true" width="520"
+                  styleClass="sp-dialog" closeOnEscape="true">
+            <h:form id="assignForm">
+                <p class="sp-muted">#{m04['assign.hint']} <b class="sp-mono">#{sensorBean.selected.code}</b></p>
+                <div class="sp-form">
+                    <div class="sp-field is-full">
+                        <p:outputLabel for="aparking" value="#{m04['filter.parking']}" styleClass="sp-required"/>
+                        <p:selectOneMenu id="aparking" value="#{sensorBean.assignParkingId}" filter="true" filterMatchMode="contains">
+                            <f:selectItem itemLabel="#{m04['filter.parking.choose']}" noSelectionOption="true"/>
+                            <f:selectItems value="#{sensorBean.parkings}" var="pk" itemValue="#{pk.id}" itemLabel="#{pk.name}"/>
+                            <p:ajax update="aspot"/>
+                        </p:selectOneMenu>
+                    </div>
+                    <div class="sp-field is-full">
+                        <p:outputLabel for="aspot" value="#{m04['assign.spot']}" styleClass="sp-required"/>
+                        <p:selectOneMenu id="aspot" value="#{sensorBean.targetSpotId}" filter="true" filterMatchMode="contains"
+                                         required="true" requiredMessage="#{m04['error.spot']}">
+                            <f:selectItem itemLabel="#{m04['assign.spot.choose']}" noSelectionOption="true"/>
+                            <f:selectItems value="#{sensorBean.freeSpots}" var="fs" itemValue="#{fs.id}"
+                                           itemLabel="#{fs.number} · #{fs.zone.code} (#{m04['cat.'.concat(fs.category)]})"/>
+                        </p:selectOneMenu>
+                        <span class="sp-help">#{m04['assign.spot.help']}</span>
+                        <p:message for="aspot"/>
+                    </div>
+                </div>
+                <div class="sp-form-actions">
+                    <p:commandButton value="#{m04['action.cancel']}" type="button" styleClass="ui-button-secondary ui-button-outlined"
+                                     onclick="PF('assignDialog').hide()"/>
+                    <p:commandButton value="#{m04['action.assign']}" icon="pi pi-link" action="#{sensorBean.assign}"
+                                     process="@form" update="@form :listForm :kpis :growl"
+                                     oncomplete="if (args &amp;&amp; !args.validationFailed) PF('assignDialog').hide()"/>
+                </div>
+            </h:form>
+        </p:dialog>
+
+        <!-- Enregistrement d'un capteur -->
+        <p:dialog widgetVar="registerDialog" header="#{m04['sensors.register']}" modal="true" responsive="true" width="460"
+                  styleClass="sp-dialog" closeOnEscape="true">
+            <h:form id="registerForm">
+                <div class="sp-field">
+                    <p:outputLabel for="code" value="#{m04['col.code']}" styleClass="sp-required"/>
+                    <p:inputText id="code" value="#{sensorBean.newCode}" required="true" maxlength="40"
+                                 requiredMessage="#{m04['error.code']}" validatorMessage="#{m04['error.code.format']}"
+                                 a:placeholder="SNS-P1-B-012">
+                        <f:validateRegex pattern="[A-Za-z0-9_\-]{3,40}"/>
+                    </p:inputText>
+                    <span class="sp-help">#{m04['register.help']}</span>
+                    <p:message for="code"/>
+                </div>
+                <div class="sp-form-actions">
+                    <p:commandButton value="#{m04['action.cancel']}" type="button" styleClass="ui-button-secondary ui-button-outlined"
+                                     onclick="PF('registerDialog').hide()"/>
+                    <p:commandButton value="#{m04['action.register']}" icon="pi pi-check" action="#{sensorBean.register}"
+                                     process="@form" update="@form :listForm :kpis :growl"
+                                     oncomplete="if (args &amp;&amp; !args.validationFailed) PF('registerDialog').hide()"/>
+                </div>
+            </h:form>
+        </p:dialog>
+
+        <h:form>
+            <p:confirmDialog global="true" showEffect="fade" responsive="true" width="420">
+                <p:commandButton value="#{m04['action.cancel']}" type="button" styleClass="ui-confirmdialog-no ui-button-flat"/>
+                <p:commandButton value="#{m04['action.confirm']}" type="button" styleClass="ui-confirmdialog-yes"/>
+            </p:confirmDialog>
+        </h:form>
     </ui:define>
 </ui:composition>

@@ -6,8 +6,16 @@ USE smartpark;
 
 -- Migrations, dans l'ordre des noms
 SOURCE migrations/20261220_1600_m0_schema_initial.sql
+SOURCE migrations/20261220_1710_m2_parkings_zones.sql
+SOURCE migrations/20261220_1720_m3_places_incidents.sql
+SOURCE migrations/20261220_1730_m4_iot.sql
+SOURCE migrations/20261220_1740_m6_tarification.sql
+SOURCE migrations/20261220_1750_m8_paiement.sql
+SOURCE migrations/20261220_1800_m9_alertes_gestionnaire.sql
 SOURCE migrations/20261220_2100_m1_reinitialisation_mot_de_passe.sql
 SOURCE migrations/20261220_2200_m9_notifications_conducteur.sql
+SOURCE migrations/20261220_2310_m4_mqtt.sql
+SOURCE migrations/20261221_0400_m8_paiement_unique.sql
 
 -- Jeu d'essai
 SOURCE seed/01_jeu_essai.sql
