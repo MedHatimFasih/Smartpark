@@ -212,7 +212,8 @@ class ReservationServiceTest {
 
         Reservation later = withId(new Reservation(3, 1, 10, 5, start, end, BigDecimal.TEN), 8);
         when(repository.findByIdForUpdate(8)).thenReturn(Optional.of(later));
-        service.cancel(8, null);
+        when(payments.refundCancelled(8)).thenReturn(BigDecimal.TEN);
+        assertEquals(BigDecimal.TEN, service.cancel(8, null));
         assertEquals(ReservationStatus.ANNULEE, later.getStatus());
         ArgumentCaptor<ReservationHistory> history = ArgumentCaptor.forClass(ReservationHistory.class);
         verify(repository).addHistory(history.capture());

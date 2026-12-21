@@ -64,7 +64,7 @@
                         </h:panelGroup>
                         <h:commandButton id="cancel" value="Annuler" styleClass="secondary" rendered="#{r.cancellable}"
                                          action="#{reservationsBean.cancel(r.id)}"
-                                         onclick="return confirm('Annuler cette réservation ?')"/>
+                                         onclick="return confirm('Annuler cette réservation ? Si vous l\'avez déjà payée, elle vous sera remboursée.')"/>
                     </li>
                 </ui:repeat>
             </ul>

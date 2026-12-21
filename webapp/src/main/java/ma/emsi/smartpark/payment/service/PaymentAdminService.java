@@ -21,6 +21,7 @@ import ma.emsi.smartpark.common.persistence.EntityManagers;
 import ma.emsi.smartpark.common.security.AccessGuard;
 import ma.emsi.smartpark.common.validation.RequestValidator;
 import ma.emsi.smartpark.payment.model.Payment;
+import ma.emsi.smartpark.payment.model.PaymentPurpose;
 import ma.emsi.smartpark.payment.model.Subscription;
 import ma.emsi.smartpark.payment.repository.BillingLookup;
 import ma.emsi.smartpark.payment.repository.BillingLookup.ReservationInfo;
@@ -113,16 +114,33 @@ public class PaymentAdminService {
         if (amount.compareTo(remaining) > 0) {
             throw new BusinessException(400, "REFUND_TOO_HIGH", "Remboursement maximal : " + remaining + " MAD");
         }
+        return refund(charge, amount, remaining, request.reason().trim(), ownerId);
+    }
+
+    /** Annulation à temps par le conducteur : remboursement complet, sans passer par le gestionnaire. */
+    BigDecimal refundCancelled(ReservationInfo reservation) {
+        for (Payment charge : payments.findChargesForUpdate(reservation.id(), PaymentPurpose.RESERVATION)) {
+            BigDecimal remaining = charge.getStatus() == PaymentStatus.SUCCEEDED
+                    ? charge.getAmount().subtract(payments.refundedTotal(charge.getId())) : BigDecimal.ZERO;
+            if (remaining.signum() > 0) {
+                refund(charge, remaining, remaining, "Réservation n° " + reservation.id() + " annulée par le conducteur", reservation.userId());
+                return remaining;
+            }
+        }
+        return BigDecimal.ZERO;
+    }
+
+    private Payment refund(Payment charge, BigDecimal amount, BigDecimal remaining, String reason, long ownerId) {
         String ref = "SIM-R-" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 18).toUpperCase();
-        Payment refund = payments.save(Payment.refundOf(charge, amount, request.reason().trim(), guard.currentUserId(), ref,
+        Payment refund = payments.save(Payment.refundOf(charge, amount, reason, guard.currentUserId(), ref,
                 EntityManagers.nowUtc()));
         if (amount.compareTo(remaining) == 0) {
             charge.markRefunded();
             payments.flush();
         }
-        payments.audit(guard.currentUserId(), "REFUND", true, amount + " MAD, paiement n° " + charge.getId() + " : " + request.reason().trim());
+        payments.audit(guard.currentUserId(), "REFUND", true, amount + " MAD, paiement n° " + charge.getId() + " : " + reason);
         notifier.notify(ownerId, NotificationType.PAYMENT_SUCCEEDED, "Remboursement effectué",
-                amount + " MAD remboursés sur le paiement n° " + charge.getId() + ". Motif : " + request.reason().trim());
+                amount + " MAD remboursés sur le paiement n° " + charge.getId() + ". Motif : " + reason);
         return refund;
     }
 

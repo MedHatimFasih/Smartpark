@@ -32,6 +32,9 @@ public class PaymentServiceImpl implements PaymentService {
     private PaymentProcessor processor;
 
     @Inject
+    private PaymentAdminService refunds;
+
+    @Inject
     private AccessGuard guard;
 
     @Override
@@ -51,5 +54,15 @@ public class PaymentServiceImpl implements PaymentService {
                 .orElseThrow(() -> BusinessException.notFound("Réservation introuvable"));
         AccessRules.requireReservationAccess(guard, reservation);
         return processor.chargeReservation(reservation, PaymentPurpose.NO_SHOW, penalty, testCardNumber);
+    }
+
+    @Override
+    public BigDecimal refundCancelled(long reservationId) {
+        ReservationInfo reservation = lookup.reservation(reservationId)
+                .orElseThrow(() -> BusinessException.notFound("Réservation introuvable"));
+        if (reservation.userId() != guard.currentUserId()) {
+            throw AccessGuard.forbidden();
+        }
+        return refunds.refundCancelled(reservation);
     }
 }

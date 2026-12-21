@@ -310,9 +310,12 @@ public class ReservationService {
 
     // ---------- annulation, prolongation, expiration ----------
 
-    /** Conducteur : la sienne, jusqu'à 15 min avant le début. Administrateur et gestionnaire (ses parkings) : à tout moment. */
+    /**
+     * Conducteur : la sienne, jusqu'à 15 min avant le début. Administrateur et gestionnaire (ses parkings) : à tout moment.
+     * Renvoie le montant remboursé au conducteur : automatique s'il annule lui-même, sinon le gestionnaire s'en charge (M8).
+     */
     @Transactional
-    public void cancel(long reservationId, String reason) {
+    public BigDecimal cancel(long reservationId, String reason) {
         Reservation reservation = reservations.findByIdForUpdate(reservationId)
                 .filter(this::canSee)
                 .orElseThrow(() -> BusinessException.notFound("Réservation introuvable"));
@@ -332,10 +335,13 @@ public class ReservationService {
         }
         reservation.changeStatus(ReservationStatus.ANNULEE);
         reservations.addHistory(new ReservationHistory(reservation.getId(), ReservationStatus.ANNULEE, userContext.currentUserId(), text));
-        if (role != RoleName.DRIVER) {
+        if (role == RoleName.DRIVER) {
+            return payments.refundCancelled(reservation.getId());
+        } else {
             notifications.notifyUser(reservation.getUserId(), NotificationType.RESERVATION_CONFIRMED, "Réservation annulée par le parking",
                     "Votre réservation du " + local(reservation.getStartTime()) + " est annulée."
                             + (text == null ? "" : " Motif : " + text + "."));
+            return BigDecimal.ZERO;
         }
     }
 

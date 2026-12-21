@@ -60,6 +60,14 @@ class PaymentProcessorTest {
     }
 
     @Test
+    void cancelledMeanwhileIsNotCharged() {
+        when(lookup.lockReservation(5L)).thenReturn("ANNULEE");
+        assertEquals("RESERVATION_NOT_PAYABLE", assertThrows(BusinessException.class, () -> processor.chargeReservation(
+                RESERVATION, PaymentPurpose.RESERVATION, new BigDecimal("30.60"), "4242424242424242")).getCode());
+        verify(gateway, never()).authorize(any(), any());
+    }
+
+    @Test
     void fourthAttemptIsRefused() {
         List<Payment> failed = List.of(attempt(1), attempt(2), attempt(3));
         failed.forEach(p -> p.fail("SIM-" + p.getAttempt(), "Refus", NOW));

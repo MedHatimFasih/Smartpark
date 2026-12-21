@@ -52,11 +52,12 @@ public class BillingLookup {
         return rows.isEmpty() ? BigDecimal.ZERO : (BigDecimal) rows.get(0);
     }
 
-    /** Verrou sur la réservation : un seul paiement à la fois. */
-    public void lockReservation(long reservationId) {
-        em.createNativeQuery("SELECT id FROM reservation WHERE id = ?1 FOR UPDATE")
+    /** Verrou sur la réservation : un seul paiement à la fois. Renvoie son statut actuel (une annulation a pu passer avant). */
+    public String lockReservation(long reservationId) {
+        List<?> rows = em.createNativeQuery("SELECT status FROM reservation WHERE id = ?1 FOR UPDATE")
                 .setParameter(1, reservationId)
                 .getResultList();
+        return rows.isEmpty() ? null : (String) rows.get(0);
     }
 
     /** Verrou sur le conducteur : une seule souscription à la fois. */

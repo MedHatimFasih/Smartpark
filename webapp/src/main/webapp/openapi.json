@@ -992,7 +992,7 @@
       },
       "delete": {
         "tags": ["M5 Réservations"],
-        "summary": "Annuler une réservation (conducteur : jusqu'à 15 min avant le début)",
+        "summary": "Annuler une réservation (conducteur : jusqu'à 15 min avant le début, remboursée si elle est payée)",
         "operationId": "ReservationCancel",
         "description": "Rôle : conducteur, administrateur, gestionnaire.",
         "parameters": [

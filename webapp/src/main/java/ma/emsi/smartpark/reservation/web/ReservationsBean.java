@@ -140,8 +140,9 @@ public class ReservationsBean implements Serializable {
     public String cancel(long reservationId) {
         FacesContext faces = FacesContext.getCurrentInstance();
         try {
-            service.cancel(reservationId, null);
-            faces.addMessage(null, new FacesMessage("Réservation annulée."));
+            BigDecimal refunded = service.cancel(reservationId, null);
+            faces.addMessage(null, new FacesMessage("Réservation annulée."
+                    + (refunded.signum() > 0 ? " " + ReservationService.price(refunded) + " DH vous sont remboursés." : "")));
         } catch (BusinessException e) {
             faces.addMessage(null, new FacesMessage(FacesMessage.SEVERITY_ERROR, e.getMessage(), null));
         }

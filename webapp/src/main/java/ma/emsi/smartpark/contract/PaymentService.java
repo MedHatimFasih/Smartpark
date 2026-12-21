@@ -14,4 +14,10 @@ public interface PaymentService {
 
     /** Pénalité de non-présentation d'une réservation expirée, payée par son conducteur. */
     PaymentResult chargeNoShow(long reservationId, BigDecimal penalty, String testCardNumber);
+
+    /**
+     * Rembourse ce qui reste du prix payé d'une réservation que son conducteur annule. À appeler dans la transaction de
+     * l'annulation. Renvoie le montant remboursé, 0 si rien n'était payé.
+     */
+    BigDecimal refundCancelled(long reservationId);
 }

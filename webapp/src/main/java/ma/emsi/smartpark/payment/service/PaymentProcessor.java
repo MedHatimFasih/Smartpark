@@ -59,7 +59,9 @@ public class PaymentProcessor {
         }
         BigDecimal value = checkAmount(amount);
         // Double clic ou deux onglets : la seconde demande attend ici, puis voit le paiement de la première.
-        lookup.lockReservation(reservation.id());
+        if ("ANNULEE".equals(lookup.lockReservation(reservation.id()))) {
+            throw BusinessException.conflict("RESERVATION_NOT_PAYABLE", "Cette réservation ne peut plus être payée");
+        }
         List<Payment> previous = payments.findChargesForUpdate(reservation.id(), purpose);
         if (previous.stream().anyMatch(Payment::isRefundableCharge)) {
             throw BusinessException.conflict("ALREADY_PAID", "Ce paiement a déjà été réglé");
