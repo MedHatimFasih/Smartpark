@@ -1,8 +1,12 @@
 package ma.emsi.smartpark.notification.manager.service;
 
 import jakarta.annotation.Resource;
+import jakarta.ejb.ConcurrencyManagement;
+import jakarta.ejb.ConcurrencyManagementType;
+import jakarta.ejb.Singleton;
+import jakarta.ejb.TransactionAttribute;
+import jakarta.ejb.TransactionAttributeType;
 import jakarta.enterprise.concurrent.ManagedScheduledExecutorService;
-import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.event.TransactionPhase;
 import jakarta.inject.Inject;
@@ -15,8 +19,14 @@ import ma.emsi.smartpark.contract.event.IncidentReported;
 /**
  * Transforme un incident enregistré en alerte pour les gestionnaires : après le commit, sans bloquer l'appelant
  * (Jakarta Concurrency), avec reprise en cas d'échec : 3 essais au plus, le 2e après 10 s, le 3e après 60 s.
+ *
+ * EJB et non bean CDI : un incident peut venir d'une tâche planifiée (capteur silencieux) ou d'un message MQTT. Une fois
+ * leur transaction terminée il n'y a plus de contexte Jakarta EE, et Payara crée alors un bean CDI sans injecter ses
+ * dépendances (alertes perdues). Le conteneur EJB rétablit le contexte à chaque appel.
  */
-@ApplicationScoped
+@Singleton
+@ConcurrencyManagement(ConcurrencyManagementType.BEAN)
+@TransactionAttribute(TransactionAttributeType.NOT_SUPPORTED)
 public class IncidentAlertDispatcher {
 
     private static final Logger LOG = Logger.getLogger(IncidentAlertDispatcher.class.getName());
