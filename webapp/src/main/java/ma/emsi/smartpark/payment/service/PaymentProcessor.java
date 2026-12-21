@@ -11,6 +11,7 @@ import ma.emsi.smartpark.common.enums.NotificationType;
 import ma.emsi.smartpark.common.enums.PaymentStatus;
 import ma.emsi.smartpark.common.error.BusinessException;
 import ma.emsi.smartpark.common.persistence.EntityManagers;
+import ma.emsi.smartpark.common.security.AccessGuard;
 import ma.emsi.smartpark.contract.dto.PaymentResult;
 import ma.emsi.smartpark.payment.model.Invoice;
 import ma.emsi.smartpark.payment.model.Payment;
@@ -46,6 +47,9 @@ public class PaymentProcessor {
 
     @Inject
     private DriverNotifier notifier;
+
+    @Inject
+    private AccessGuard guard;
 
     /** Débit lié à une réservation (RESERVATION, EXIT ou NO_SHOW). */
     public PaymentResult chargeReservation(ReservationInfo reservation, PaymentPurpose purpose, BigDecimal amount,
@@ -100,6 +104,10 @@ public class PaymentProcessor {
 
     private boolean process(Payment payment, String cardNumber, BigDecimal parkingAmount, BigDecimal penalty) {
         PaymentGateway.Response response = gateway.authorize(cardNumber, payment.getAmount());
+        payments.audit(guard.currentUserIdOrNull(), "PAYMENT", response.approved(), DriverBillingService.purposeLabel(payment.getPurpose())
+                + " : " + payment.getAmount() + " MAD, " + (payment.getReservationId() == null
+                ? "abonnement n° " + payment.getSubscriptionId() : "réservation n° " + payment.getReservationId())
+                + (response.approved() ? "" : " (" + response.message() + ")"));
         LocalDateTime now = EntityManagers.nowUtc();
         if (!response.approved()) {
             payment.fail(response.transactionRef(), response.message(), now);

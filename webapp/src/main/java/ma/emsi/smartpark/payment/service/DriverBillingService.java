@@ -11,6 +11,7 @@ import ma.emsi.smartpark.common.enums.PaymentStatus;
 import ma.emsi.smartpark.common.enums.RoleName;
 import ma.emsi.smartpark.common.error.BusinessException;
 import ma.emsi.smartpark.common.persistence.EntityManagers;
+import ma.emsi.smartpark.common.persistence.IdempotencyKeys;
 import ma.emsi.smartpark.common.security.AccessGuard;
 import ma.emsi.smartpark.common.validation.RequestValidator;
 import ma.emsi.smartpark.contract.dto.PaymentResult;
@@ -32,6 +33,8 @@ import ma.emsi.smartpark.payment.service.dto.PayableReservation;
 @Transactional
 public class DriverBillingService {
 
+    static final String OPERATION = "PAYMENT_CREATE";
+
     /** Réservations qui doivent être payées (ni annulées ni expirées). */
     private static final Set<String> PAYABLE_STATUSES = Set.of("CONFIRMEE", "EN_COURS", "TERMINEE");
 
@@ -51,6 +54,9 @@ public class DriverBillingService {
     private PaymentProcessor processor;
 
     @Inject
+    private IdempotencyKeys keys;
+
+    @Inject
     private RequestValidator validator;
 
     @Inject
@@ -65,6 +71,23 @@ public class DriverBillingService {
                 .map(this::nextDue)
                 .filter(java.util.Objects::nonNull)
                 .toList();
+    }
+
+    /** Même clé = même paiement : un second envoi rend le premier résultat, sans nouveau débit ni nouvelle tentative. */
+    public PaymentResult pay(PayRequest request, String idempotencyKey) {
+        guard.requireRole(RoleName.DRIVER);
+        validator.validate(request);
+        String key = IdempotencyKeys.require(idempotencyKey);
+        long userId = guard.currentUserId();
+        if (!keys.claim(userId, OPERATION, key, EntityManagers.nowUtc())) {
+            Payment existing = keys.resource(userId, OPERATION, key).flatMap(payments::findByIdForUpdate)
+                    .filter(p -> request.reservationId().equals(p.getReservationId()))
+                    .orElseThrow(() -> BusinessException.conflict("DUPLICATE_REQUEST", "Cette clé a déjà servi pour une autre demande"));
+            return PaymentProcessor.result(existing);
+        }
+        PaymentResult result = pay(request);
+        keys.setResource(userId, OPERATION, key, result.paymentId());
+        return result;
     }
 
     /** Paie le prix garanti d'une réservation du conducteur connecté, ou sa pénalité de retard si le prix est réglé. */
@@ -167,7 +190,7 @@ public class DriverBillingService {
         return new InvoicePdf(invoice.getNumber() + ".pdf", InvoicePdfRenderer.render(invoice, customer, object));
     }
 
-    private static String purposeLabel(PaymentPurpose purpose) {
+    static String purposeLabel(PaymentPurpose purpose) {
         return switch (purpose) {
             case RESERVATION -> "Stationnement";
             case EXIT -> "Solde de sortie";

@@ -4,6 +4,7 @@ import jakarta.inject.Inject;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
@@ -57,10 +58,10 @@ public class PaymentResource {
         return driver.payable();
     }
 
-    /** Paiement d'une réservation par son conducteur. Un refus renvoie 200 avec status FAILED. */
+    /** Paiement d'une réservation par son conducteur. Un refus renvoie 200 avec status FAILED. En-tête Idempotency-Key obligatoire. */
     @POST
-    public PaymentResult pay(@Valid PayRequest request) {
-        return driver.pay(request);
+    public PaymentResult pay(@HeaderParam("Idempotency-Key") String key, @Valid PayRequest request) {
+        return driver.pay(request, key);
     }
 
     @POST

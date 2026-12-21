@@ -28,6 +28,7 @@ import ma.emsi.smartpark.common.enums.RoleName;
 import ma.emsi.smartpark.common.enums.SpotCategory;
 import ma.emsi.smartpark.common.enums.SpotStatus;
 import ma.emsi.smartpark.common.error.BusinessException;
+import ma.emsi.smartpark.common.persistence.IdempotencyKeys;
 import ma.emsi.smartpark.contract.NotificationService;
 import ma.emsi.smartpark.contract.ParkingQueryService;
 import ma.emsi.smartpark.contract.PaymentService;
@@ -84,6 +85,9 @@ public class ReservationService {
 
     @Inject
     private ReservationLookups lookups;
+
+    @Inject
+    private IdempotencyKeys keys;
 
     @Inject
     private UserContext userContext;
@@ -190,14 +194,11 @@ public class ReservationService {
     @Transactional
     public Booking reserve(ReservationRequest request, String idempotencyKey) {
         long userId = requireDriver();
-        String key = idempotencyKey == null ? "" : idempotencyKey.strip();
-        if (key.isEmpty() || key.length() > 80) {
-            throw invalid("Clé d'idempotence obligatoire (80 caractères au plus)");
-        }
+        String key = IdempotencyKeys.require(idempotencyKey);
         validate(request);
         LocalDateTime now = now();
-        if (!reservations.claimKey(userId, OPERATION, key, now)) {
-            Reservation existing = reservations.keyResource(userId, OPERATION, key).flatMap(reservations::findByIdForUpdate)
+        if (!keys.claim(userId, OPERATION, key, now)) {
+            Reservation existing = keys.resource(userId, OPERATION, key).flatMap(reservations::findByIdForUpdate)
                     .orElseThrow(() -> BusinessException.conflict("DUPLICATE_REQUEST", "Cette demande a déjà été traitée"));
             return new Booking(existing, lookups.spotLabels(List.of(existing.getSpotId())).get(existing.getSpotId()), List.of(), true);
         }
@@ -221,7 +222,7 @@ public class ReservationService {
                     request.start(), request.end(), c.total());
             reservations.add(reservation);
             reservations.addHistory(new ReservationHistory(reservation.getId(), ReservationStatus.CONFIRMEE, userId, null));
-            reservations.setKeyResource(userId, OPERATION, key, reservation.getId());
+            keys.setResource(userId, OPERATION, key, reservation.getId());
             // Envoyée seulement si la transaction est validée (M9)
             notifications.notifyUser(userId, NotificationType.RESERVATION_CONFIRMED, "Réservation confirmée",
                     "Place " + c.spotNumber() + " au " + c.parkingName() + ", le " + local(request.start())

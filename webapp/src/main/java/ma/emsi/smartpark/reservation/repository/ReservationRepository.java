@@ -120,22 +120,4 @@ public class ReservationRepository {
                 .setParameter("end", end).setParameter("start", start)
                 .getResultList());
     }
-
-    /** Prend la clé pour cette opération. Faux si elle existe déjà (même une demande encore en cours : on attend sa fin). */
-    public boolean claimKey(long userId, String operation, String key, LocalDateTime now) {
-        return em.createNativeQuery("INSERT IGNORE INTO idempotency_key (user_id, key_value, operation, created_at) VALUES (?1, ?2, ?3, ?4)")
-                .setParameter(1, userId).setParameter(2, key).setParameter(3, operation).setParameter(4, now)
-                .executeUpdate() == 1;
-    }
-
-    public Optional<Long> keyResource(long userId, String operation, String key) {
-        List<?> rows = em.createNativeQuery("SELECT resource_id FROM idempotency_key WHERE user_id = ?1 AND operation = ?2 AND key_value = ?3 FOR UPDATE")
-                .setParameter(1, userId).setParameter(2, operation).setParameter(3, key).getResultList();
-        return rows.stream().filter(r -> r != null).map(r -> ((Number) r).longValue()).findFirst();
-    }
-
-    public void setKeyResource(long userId, String operation, String key, long resourceId) {
-        em.createNativeQuery("UPDATE idempotency_key SET resource_id = ?1 WHERE user_id = ?2 AND operation = ?3 AND key_value = ?4")
-                .setParameter(1, resourceId).setParameter(2, userId).setParameter(3, operation).setParameter(4, key).executeUpdate();
-    }
 }

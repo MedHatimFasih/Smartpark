@@ -19,13 +19,13 @@ node "PC Windows" as PC {
   }
 }
 cloud "OpenStreetMap" as OSM
-NAV --> WAR : HTTP et WebSocket, port 8080
+NAV --> WAR : HTTPS et WebSocket (WSS), port 8181
 NAV --> OSM : HTTPS, fonds de carte
 WAR --> DB : JDBC, port 3306
 WAR --> MQ : MQTT, port 1883
 SIM --> MQ : MQTT, port 1883
 note bottom of CLIENT
-  HTTPS reste à installer : sans lui, la caméra
-  du scan marche seulement sur localhost.
+  HTTP (port 8080) est renvoyé vers HTTPS.
+  Certificat de démonstration de Payara.
 end note
 @enduml

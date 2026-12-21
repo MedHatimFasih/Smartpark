@@ -120,6 +120,7 @@ public class PaymentAdminService {
             charge.markRefunded();
             payments.flush();
         }
+        payments.audit(guard.currentUserId(), "REFUND", true, amount + " MAD, paiement n° " + charge.getId() + " : " + request.reason().trim());
         notifier.notify(ownerId, NotificationType.PAYMENT_SUCCEEDED, "Remboursement effectué",
                 amount + " MAD remboursés sur le paiement n° " + charge.getId() + ". Motif : " + request.reason().trim());
         return refund;

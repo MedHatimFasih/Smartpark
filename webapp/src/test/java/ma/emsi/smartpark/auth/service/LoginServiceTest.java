@@ -1,14 +1,17 @@
 package ma.emsi.smartpark.auth.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Optional;
@@ -17,12 +20,14 @@ import ma.emsi.smartpark.auth.model.Role;
 import ma.emsi.smartpark.auth.model.User;
 import ma.emsi.smartpark.auth.repository.AuditLogRepository;
 import ma.emsi.smartpark.auth.repository.UserRepository;
+import ma.emsi.smartpark.common.error.BusinessException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
@@ -36,6 +41,9 @@ class LoginServiceTest {
 
     @Mock
     private AuditLogRepository audit;
+
+    @Spy
+    private LoginLimiter limiter = new LoginLimiter();
 
     @InjectMocks
     private LoginService service;
@@ -91,6 +99,29 @@ class LoginServiceTest {
         assertTrue(service.login("inconnu@exemple.test", "x", "127.0.0.1", "test").isEmpty());
         assertNull(lastAudit().getUser());
         assertEquals("Compte inconnu", lastAudit().getDetails());
+    }
+
+    @Test
+    void tropDEchecsDepuisUneAdresseBloqueCetteAdresseSeulement() {
+        for (int i = 0; i < LoginLimiter.MAX_FAILURES - 1; i++) {
+            service.login("inconnu" + i + "@exemple.test", "x", "127.0.0.1", "test");
+        }
+        assertTrue(login("motdepasse")); // une réussite ne compte pas
+        service.login("inconnu@exemple.test", "x", "127.0.0.1", "test");
+        BusinessException refused = assertThrows(BusinessException.class, () -> login("motdepasse"));
+        assertEquals(429, refused.getHttpStatus());
+        assertTrue(service.login(EMAIL, "motdepasse", "10.0.0.2", "test").isPresent());
+    }
+
+    @Test
+    void lAdresseEstDebloqueeApresLaFenetre() {
+        Instant start = Instant.now();
+        LoginLimiter fresh = new LoginLimiter();
+        for (int i = 0; i < LoginLimiter.MAX_FAILURES; i++) {
+            assertTrue(fresh.tryAcquire("ip", start));
+        }
+        assertFalse(fresh.tryAcquire("ip", start));
+        assertTrue(fresh.tryAcquire("ip", start.plus(LoginLimiter.WINDOW).plusSeconds(1)));
     }
 
     private boolean login(String password) {

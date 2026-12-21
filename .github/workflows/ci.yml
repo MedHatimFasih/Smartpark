@@ -61,13 +61,13 @@ jobs:
         run: |
           nohup mvn -B -ntp -pl webapp package cargo:run -DskipTests > payara.log 2>&1 &
           for i in $(seq 1 100); do
-            if curl -fs http://localhost:8080/smartpark/api/health; then exit 0; fi
+            if curl -fsk https://localhost:8181/smartpark/api/health; then exit 0; fi
             if ! kill -0 $! 2>/dev/null; then echo "Payara s'est arrêté"; exit 1; fi
             sleep 5
           done
           echo "Pas de réponse après 8 minutes"; exit 1
       - name: Tests de sécurité
-        run: python3 scripts/tests-securite.py http://localhost:8080/smartpark
+        run: python3 scripts/tests-securite.py
       - name: Journal de Payara
         if: failure()
         run: tail -n 200 payara.log

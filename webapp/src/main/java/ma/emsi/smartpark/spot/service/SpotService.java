@@ -5,12 +5,14 @@ import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.transaction.Transactional;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import ma.emsi.smartpark.common.api.UserRef;
@@ -23,6 +25,7 @@ import ma.emsi.smartpark.common.security.AccessGuard;
 import ma.emsi.smartpark.common.validation.RequestValidator;
 import ma.emsi.smartpark.contract.ParkingQueryService;
 import ma.emsi.smartpark.contract.ParkingStructureService;
+import ma.emsi.smartpark.contract.ReservationQueryService;
 import ma.emsi.smartpark.contract.SpotStateService;
 import ma.emsi.smartpark.contract.dto.ZoneSummary;
 import ma.emsi.smartpark.spot.model.Spot;
@@ -58,6 +61,9 @@ public class SpotService {
 
     @Inject
     private ParkingQueryService parkingQuery;
+
+    @Inject
+    private ReservationQueryService reservations;
 
     @Inject
     private AccessGuard guard;
@@ -124,15 +130,26 @@ public class SpotService {
     /** Places libres par zone et catégorie, pour tout utilisateur connecté. */
     @Transactional(Transactional.TxType.SUPPORTS)
     public List<Availability> availability(long parkingId) {
+        return availability(parkingId, null, null);
+    }
+
+    /** Places libres maintenant (sans créneau), ou réservables sur tout le créneau [start, end[ (UTC). */
+    @Transactional(Transactional.TxType.SUPPORTS)
+    public List<Availability> availability(long parkingId, LocalDateTime start, LocalDateTime end) {
         guard.currentRole(); // 401 sans connexion
+        if ((start == null) != (end == null) || start != null && !end.isAfter(start)) {
+            throw new BusinessException(400, "VALIDATION_ERROR", "Créneau invalide : start et end ensemble, end après start");
+        }
         parkingQuery.findById(parkingId).orElseThrow(() -> BusinessException.notFound("Parking introuvable"));
         List<Availability> rows = new ArrayList<>();
         for (ZoneSummary zone : zones(parkingId)) {
             Map<SpotCategory, int[]> counts = new EnumMap<>(SpotCategory.class);
-            for (Spot s : spots.findActiveByZones(List.of(zone.id()), null, null)) {
+            List<Spot> list = spots.findActiveByZones(List.of(zone.id()), null, null);
+            Set<Long> busy = start == null ? Set.of() : reservations.findBusySpots(list.stream().map(Spot::getId).toList(), start, end);
+            for (Spot s : list) {
                 int[] c = counts.computeIfAbsent(s.getCategory(), k -> new int[2]);
                 c[1]++;
-                if (s.getStatus() == SpotStatus.LIBRE) {
+                if (start == null ? s.getStatus() == SpotStatus.LIBRE : s.getStatus() != SpotStatus.INDISPONIBLE && !busy.contains(s.getId())) {
                     c[0]++;
                 }
             }

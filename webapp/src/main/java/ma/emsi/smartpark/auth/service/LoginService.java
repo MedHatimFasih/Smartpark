@@ -3,6 +3,7 @@ package ma.emsi.smartpark.auth.service;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Optional;
@@ -10,6 +11,7 @@ import ma.emsi.smartpark.auth.model.AuditLog;
 import ma.emsi.smartpark.auth.model.User;
 import ma.emsi.smartpark.auth.repository.AuditLogRepository;
 import ma.emsi.smartpark.auth.repository.UserRepository;
+import ma.emsi.smartpark.common.error.BusinessException;
 
 /** Vérifie une connexion, bloque le compte 15 min après 5 échecs de suite et écrit le journal d'audit. */
 @ApplicationScoped
@@ -24,9 +26,16 @@ public class LoginService {
     @Inject
     private AuditLogRepository audit;
 
-    /** Compte connecté, ou vide si la connexion est refusée. */
+    @Inject
+    private LoginLimiter limiter;
+
+    /** Compte connecté, ou vide si la connexion est refusée ; 429 après trop d'échecs depuis la même adresse. */
     @Transactional
     public Optional<User> login(String email, String password, String ipAddress, String device) {
+        if (!limiter.tryAcquire(ipAddress, Instant.now())) {
+            throw new BusinessException(429, "TOO_MANY_ATTEMPTS", "Trop de connexions ratées : réessayez dans "
+                    + LoginLimiter.WINDOW.toMinutes() + " minutes");
+        }
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         User user = users.findByEmailForUpdate(email).orElse(null);
         String result = "FAILURE";
@@ -44,6 +53,7 @@ public class LoginService {
             user.setFailedLogins(0);
             user.setLockedUntil(null);
             result = "SUCCESS";
+            limiter.release(ipAddress);
         } else {
             user.setFailedLogins(user.getFailedLogins() + 1);
             details = "Mot de passe incorrect";

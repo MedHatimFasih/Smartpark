@@ -35,6 +35,7 @@ import ma.emsi.smartpark.common.enums.RoleName;
 import ma.emsi.smartpark.common.enums.SpotCategory;
 import ma.emsi.smartpark.common.enums.SpotStatus;
 import ma.emsi.smartpark.common.error.BusinessException;
+import ma.emsi.smartpark.common.persistence.IdempotencyKeys;
 import ma.emsi.smartpark.contract.NotificationService;
 import ma.emsi.smartpark.contract.ParkingQueryService;
 import ma.emsi.smartpark.contract.PricingService;
@@ -62,6 +63,7 @@ class ReservationServiceTest {
 
     @Mock private ReservationRepository repository;
     @Mock private ReservationLookups lookups;
+    @Mock private IdempotencyKeys keys;
     @Mock private UserContext userContext;
     @Mock private NotificationService notifications;
     @Mock private ma.emsi.smartpark.contract.PaymentService payments;
@@ -97,7 +99,7 @@ class ReservationServiceTest {
                 new SpotSummary(1, 1, 1, "A-01", SpotCategory.PMR, SpotStatus.LIBRE, 0, true)));
         lenient().when(pricingService.quote(anyLong(), any(), any(), any(), anyLong()))
                 .thenReturn(new Quote(5, new BigDecimal("8.00"), new BigDecimal("16.00")));
-        lenient().when(repository.claimKey(anyLong(), anyString(), anyString(), any())).thenReturn(true);
+        lenient().when(keys.claim(anyLong(), anyString(), anyString(), any())).thenReturn(true);
         lenient().when(lookups.lockVehicle(1, 3)).thenReturn(Optional.of(SpotCategory.STANDARD));
         lenient().when(lookups.lockUsableSpot(anyLong())).thenReturn(true);
         lenient().when(repository.busySpots(any(), any(), any())).thenReturn(Set.of());
@@ -158,8 +160,8 @@ class ReservationServiceTest {
     @Test
     void sameKeyReturnsTheSameReservationWithoutBookingAgain() {
         Reservation existing = withId(new Reservation(3, 1, 10, 5, start, end, BigDecimal.TEN), 42);
-        when(repository.claimKey(anyLong(), anyString(), eq("again"), any())).thenReturn(false);
-        when(repository.keyResource(3, ReservationService.OPERATION, "again")).thenReturn(Optional.of(42L));
+        when(keys.claim(anyLong(), anyString(), eq("again"), any())).thenReturn(false);
+        when(keys.resource(3, ReservationService.OPERATION, "again")).thenReturn(Optional.of(42L));
         when(repository.findByIdForUpdate(42)).thenReturn(Optional.of(existing));
 
         Booking booking = service.reserve(request(), "again");

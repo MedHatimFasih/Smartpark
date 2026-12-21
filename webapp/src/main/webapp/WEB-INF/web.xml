@@ -39,14 +39,26 @@
         <session-timeout>30</session-timeout>
         <cookie-config>
             <http-only>true</http-only>
-            <!-- Passer à true au Sprint 5, quand HTTPS est en place -->
-            <secure>false</secure>
+            <!-- Jamais envoyé sans HTTPS -->
+            <secure>true</secure>
         </cookie-config>
     </session-config>
 
     <welcome-file-list>
         <welcome-file>index.xhtml</welcome-file>
     </welcome-file-list>
+
+    <!-- HTTPS obligatoire partout : http://...:8080 est renvoyé vers https://...:8181. Répété dans chaque règle
+         ci-dessous, car seule la règle la plus précise s'applique. -->
+    <security-constraint>
+        <web-resource-collection>
+            <web-resource-name>Tout le site</web-resource-name>
+            <url-pattern>/*</url-pattern>
+        </web-resource-collection>
+        <user-data-constraint>
+            <transport-guarantee>CONFIDENTIAL</transport-guarantee>
+        </user-data-constraint>
+    </security-constraint>
 
     <!-- Droits par dossier : une page placée dans un dossier est protégée toute seule -->
     <security-constraint>
@@ -57,6 +69,9 @@
         <auth-constraint>
             <role-name>ADMIN</role-name>
         </auth-constraint>
+        <user-data-constraint>
+            <transport-guarantee>CONFIDENTIAL</transport-guarantee>
+        </user-data-constraint>
     </security-constraint>
     <security-constraint>
         <web-resource-collection>
@@ -67,6 +82,9 @@
             <role-name>ADMIN</role-name>
             <role-name>MANAGER</role-name>
         </auth-constraint>
+        <user-data-constraint>
+            <transport-guarantee>CONFIDENTIAL</transport-guarantee>
+        </user-data-constraint>
     </security-constraint>
     <security-constraint>
         <web-resource-collection>
@@ -76,6 +94,9 @@
         <auth-constraint>
             <role-name>DRIVER</role-name>
         </auth-constraint>
+        <user-data-constraint>
+            <transport-guarantee>CONFIDENTIAL</transport-guarantee>
+        </user-data-constraint>
     </security-constraint>
     <security-constraint>
         <web-resource-collection>
@@ -85,6 +106,9 @@
         <auth-constraint>
             <role-name>AGENT</role-name>
         </auth-constraint>
+        <user-data-constraint>
+            <transport-guarantee>CONFIDENTIAL</transport-guarantee>
+        </user-data-constraint>
     </security-constraint>
     <security-constraint>
         <web-resource-collection>
@@ -98,6 +122,9 @@
             <role-name>DRIVER</role-name>
             <role-name>AGENT</role-name>
         </auth-constraint>
+        <user-data-constraint>
+            <transport-guarantee>CONFIDENTIAL</transport-guarantee>
+        </user-data-constraint>
     </security-constraint>
     <security-role>
         <role-name>ADMIN</role-name>

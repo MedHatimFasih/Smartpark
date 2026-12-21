@@ -1,9 +1,10 @@
 """Tests de sécurité élémentaires du cahier des charges, sur une application démarrée avec le jeu d'essai.
 
-Accès sans session ni jeton, jeton faux ou expiré, changement de rôle, injection SQL, XSS, CSRF, force brute.
+Accès sans session ni jeton, jeton faux ou expiré, changement de rôle, injection SQL, XSS, CSRF, HTTPS, force brute.
 Crée des comptes d'essai : à lancer sur une base de test seulement.
 
-Usage : python scripts/tests-securite.py [http://localhost:8080/smartpark]
+Usage : python scripts/tests-securite.py [https://localhost:8181/smartpark http://localhost:8080/smartpark]
+Attendre 5 minutes entre deux essais : le dernier test bloque l'adresse (429).
 SMARTPARK_JWT_SECRET, s'il est le même que celui du serveur, ajoute le test du jeton expiré.
 """
 import base64
@@ -14,6 +15,7 @@ import http.cookiejar
 import json
 import os
 import re
+import ssl
 import sys
 import time
 import urllib.error
@@ -21,7 +23,9 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8080/smartpark").rstrip("/")
+BASE = (sys.argv[1] if len(sys.argv) > 1 else "https://localhost:8181/smartpark").rstrip("/")
+HTTP = (sys.argv[2] if len(sys.argv) > 2 else "http://localhost:8080/smartpark").rstrip("/")
+TLS = urllib.request.HTTPSHandler(context=ssl._create_unverified_context())  # certificat de démonstration, non reconnu
 OPENAPI = Path(__file__).parent.parent / "webapp/src/main/webapp/openapi.json"
 PASSWORD = "Test1234!"  # comptes publics du jeu d'essai
 RUN = str(int(time.time()))
@@ -47,7 +51,7 @@ def api(method, path, body=None, token=None):
     headers = {"Content-Type": "application/json"}
     if token:
         headers["Authorization"] = "Bearer " + token
-    status, text, _ = send(urllib.request.build_opener(), method, "/api" + path, None if body is None else json.dumps(body).encode(), headers)
+    status, text, _ = send(urllib.request.build_opener(TLS), method, "/api" + path, None if body is None else json.dumps(body).encode(), headers)
     return status, text
 
 
@@ -58,7 +62,7 @@ def token_of(email, password=PASSWORD):
 
 def browser():
     jar = http.cookiejar.CookieJar()
-    return urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar)), jar
+    return urllib.request.build_opener(TLS, urllib.request.HTTPCookieProcessor(jar)), jar
 
 
 def web_login(opener, email, password=PASSWORD):
@@ -173,6 +177,7 @@ def forms():
     check("identifiant de session changé à la connexion", before and session_id(jar) and before != session_id(jar))
     cookie = next(c for c in jar if c.name == "JSESSIONID")
     check("cookie de session invisible pour JavaScript (HttpOnly)", cookie.has_nonstandard_attr("HttpOnly") or cookie.has_nonstandard_attr("httponly"))
+    check("cookie de session envoyé seulement en HTTPS (Secure)", cookie.secure)
     form = {"profile": "profile", "profile:fullName": "Nom Change", "profile:save": "x"}
     page = send(opener, "GET", "/profile.xhtml")[1]
     real = html.unescape(re.search(r'name="jakarta.faces.ViewState"[^>]*value="([^"]*)"', page[page.index('id="profile"'):])[1])
@@ -185,6 +190,20 @@ def forms():
         check(f"CSRF : formulaire {name} {'ignoré' if expected == 'Nom Initial' else 'accepté'}", name_now == expected, name_now)
 
 
+def https_only():
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *args):
+            return None
+    opener = urllib.request.build_opener(NoRedirect)
+    for path in ("/index.xhtml", "/login.xhtml", "/driver/reservations.xhtml", "/api/health", "/api/parkings"):
+        try:
+            answer = opener.open(HTTP + path, timeout=30)
+        except urllib.error.HTTPError as error:
+            answer = error
+        target = answer.headers.get("Location", "")
+        check(f"HTTP {path} renvoyé vers HTTPS", answer.status in (301, 302, 307, 308) and target.startswith(BASE), (answer.status, target))
+
+
 def brute_force():
     email = new_driver("Force Brute", "brute")
     for _ in range(5):
@@ -195,11 +214,18 @@ def brute_force():
     message = lambda answer: (answer[0], json.loads(answer[1])["message"])
     check("même réponse pour un compte connu ou inconnu", message(known) == message(unknown), (known, unknown))
 
+    # En dernier : bloque toute connexion depuis cette adresse pendant 5 minutes
+    codes = [api("POST", "/auth/login", {"email": f"inconnu{i}{RUN}@smartpark.test", "password": "faux"})[0] for i in range(20)]
+    check("force brute sur plusieurs comptes : 429", codes[0] == 401 and codes[-1] == 429, codes)
+    check("429 aussi avec le bon mot de passe", api("POST", "/auth/login", {"email": "driver@smartpark.test", "password": PASSWORD})[0] == 429)
+    check("page de connexion : blocage expliqué", "Trop de connexions" in web_login(browser()[0], "driver@smartpark.test"))
+
 
 def main():
     driver, agent, manager = (token_of(f"{role}@smartpark.test") for role in ("driver", "agent", "manager"))
     if not (driver and agent and manager):
         sys.exit("Connexion impossible : le serveur doit être démarré avec le jeu d'essai de database/seed")
+    https_only()
     access_control()
     tokens(driver)
     roles(driver, agent, manager)

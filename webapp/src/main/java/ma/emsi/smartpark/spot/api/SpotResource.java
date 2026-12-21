@@ -17,6 +17,7 @@ import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriInfo;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import ma.emsi.smartpark.common.enums.SpotCategory;
@@ -54,11 +55,12 @@ public class SpotResource {
         return spotService.list(parkingId, zoneId, status, category).stream().map(SpotResponse::of).toList();
     }
 
-    /** Tout utilisateur connecté : places libres par zone et catégorie. */
+    /** Tout utilisateur connecté : places libres par zone et catégorie, maintenant ou sur un créneau (start et end en UTC). */
     @GET
     @Path("/availability")
-    public List<SpotService.Availability> availability(@QueryParam("parkingId") @NotNull Long parkingId) {
-        return spotService.availability(parkingId);
+    public List<SpotService.Availability> availability(@QueryParam("parkingId") @NotNull Long parkingId,
+                                                       @QueryParam("start") String start, @QueryParam("end") String end) {
+        return spotService.availability(parkingId, dateTime(start), dateTime(end));
     }
 
     @GET
@@ -118,5 +120,10 @@ public class SpotResource {
     @Path("/{id}/history")
     public List<HistoryResponse> history(@PathParam("id") long id, @QueryParam("max") @DefaultValue("50") int max) {
         return spotService.history(id, max).stream().map(HistoryResponse::of).toList();
+    }
+
+    /** Date illisible : 400, par ApiExceptionMapper. */
+    private static LocalDateTime dateTime(String text) {
+        return text == null || text.isBlank() ? null : LocalDateTime.parse(text.endsWith("Z") ? text.substring(0, text.length() - 1) : text);
     }
 }

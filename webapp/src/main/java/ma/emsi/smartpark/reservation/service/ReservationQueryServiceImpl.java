@@ -1,15 +1,19 @@
 package ma.emsi.smartpark.reservation.service;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import ma.emsi.smartpark.common.enums.ReservationStatus;
 import ma.emsi.smartpark.contract.ReservationQueryService;
 import ma.emsi.smartpark.contract.dto.ReservationSummary;
+import ma.emsi.smartpark.reservation.repository.ReservationRepository;
 
 /** Lecture des réservations pour les autres modules. */
 @ApplicationScoped
@@ -22,6 +26,9 @@ public class ReservationQueryServiceImpl implements ReservationQueryService {
     @PersistenceContext(unitName = "smartparkPU")
     private EntityManager em;
 
+    @Inject
+    private ReservationRepository reservations;
+
     @Override
     public Optional<ReservationSummary> findById(long reservationId) {
         return list(em.createNativeQuery(COLUMNS + "WHERE id = ?1").setParameter(1, reservationId).getResultList())
@@ -33,6 +40,11 @@ public class ReservationQueryServiceImpl implements ReservationQueryService {
         return list(em.createNativeQuery(COLUMNS + "WHERE spot_id = ?1 AND " + ACTIVE + " ORDER BY start_time")
                 .setParameter(1, spotId).setMaxResults(1).getResultList())
                 .stream().findFirst();
+    }
+
+    @Override
+    public Set<Long> findBusySpots(Collection<Long> spotIds, LocalDateTime start, LocalDateTime end) {
+        return reservations.busySpots(spotIds, start, end);
     }
 
     @Override

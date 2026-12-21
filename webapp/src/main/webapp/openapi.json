@@ -67,7 +67,8 @@
         "responses": {
           "200": {"description": "Succès", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Tokens"}}}},
           "400": {"$ref": "#/components/responses/Invalide"},
-          "401": {"$ref": "#/components/responses/NonConnecte"}
+          "401": {"$ref": "#/components/responses/NonConnecte"},
+          "429": {"description": "TOO_MANY_ATTEMPTS : 20 connexions ratées en 5 minutes depuis la même adresse", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}}
         }
       }
     },
@@ -551,10 +552,14 @@
     "/api/spots/availability": {
       "get": {
         "tags": ["M3 Places et incidents"],
-        "summary": "Places libres maintenant, par zone et catégorie",
+        "summary": "Places libres par zone et catégorie : maintenant, ou sur un créneau avec start et end",
         "operationId": "SpotAvailability",
         "description": "Rôle : tout utilisateur connecté.",
-        "parameters": [{"name": "parkingId", "in": "query", "required": true, "schema": {"type": "integer", "format": "int64"}}],
+        "parameters": [
+          {"name": "parkingId", "in": "query", "required": true, "schema": {"type": "integer", "format": "int64"}},
+          {"name": "start", "in": "query", "required": false, "schema": {"type": "string", "example": "2026-12-22T17:30"}, "description": "Début du créneau, en UTC. Toujours avec end."},
+          {"name": "end", "in": "query", "required": false, "schema": {"type": "string", "example": "2026-12-22T19:30"}, "description": "Fin du créneau, en UTC."}
+        ],
         "responses": {
           "200": {
             "description": "Succès",
@@ -1217,6 +1222,15 @@
         "summary": "Payer une réservation (simulé). Carte refusée : réponse 200 avec le statut FAILED",
         "operationId": "PaymentPay",
         "description": "Rôle : conducteur.",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {"type": "string", "example": "paiement-0001"},
+            "description": "Clé unique du paiement. Le même envoi répété rend le premier résultat, sans payer deux fois."
+          }
+        ],
         "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PayRequest"}}}},
         "responses": {
           "200": {"description": "Succès", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PaymentResult"}}}},
@@ -1225,7 +1239,7 @@
           "403": {"$ref": "#/components/responses/Interdit"},
           "404": {"$ref": "#/components/responses/Introuvable"},
           "409": {
-            "description": "Conflit : ALREADY_PAID, PAYMENT_IN_PROGRESS, RESERVATION_NOT_PAYABLE, MAX_ATTEMPTS",
+            "description": "Conflit : ALREADY_PAID, PAYMENT_IN_PROGRESS, RESERVATION_NOT_PAYABLE, MAX_ATTEMPTS, DUPLICATE_REQUEST",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
           }
         }

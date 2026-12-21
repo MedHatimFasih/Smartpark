@@ -31,6 +31,13 @@ public class PaymentRepository {
         return payment;
     }
 
+    /** Journal d'audit (écriture seule) ; userId null : action du système. Jamais le numéro de carte. */
+    public void audit(Long userId, String action, boolean success, String details) {
+        em.createNativeQuery("INSERT INTO audit_log (user_id, action, result, details, created_at) VALUES (?1, ?2, ?3, ?4, UTC_TIMESTAMP())")
+                .setParameter(1, userId).setParameter(2, action).setParameter(3, success ? "SUCCESS" : "FAILURE")
+                .setParameter(4, details.length() > 500 ? details.substring(0, 500) : details).executeUpdate();
+    }
+
     public void flush() {
         EntityManagers.flush(em);
     }
