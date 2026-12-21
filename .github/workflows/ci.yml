@@ -1,0 +1,43 @@
+# Vérifie le projet à chaque push sur main et à chaque Pull Request. Résultat : onglet « Actions » du dépôt.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Lecture seule : ces vérifications ne peuvent rien modifier dans le dépôt
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Compilation et tests JUnit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      # Le vrai fichier (mot de passe MySQL) n'est jamais dans Git ; les tests JUnit n'utilisent pas la base
+      - name: Configuration d'exemple
+        run: cp config/local.properties.example config/local.properties
+      - name: Compiler et tester
+        run: mvn -B -ntp verify
+
+  base:
+    name: Installation de la base MySQL
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      # MySQL 8.0 est déjà installé sur cette machine ; root/root est son mot de passe public par défaut
+      - name: Démarrer MySQL
+        run: sudo systemctl start mysql
+      - name: Créer la base avec install.sql
+        working-directory: database
+        run: mysql -uroot -proot --default-character-set=utf8mb4 < install.sql
