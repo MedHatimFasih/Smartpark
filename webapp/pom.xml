@@ -177,6 +177,26 @@
                     </webResources>
                 </configuration>
             </plugin>
+            <!-- Couverture des tests JUnit : target/site/jacoco/index.html, créé à chaque compilation -->
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>0.8.16</version>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>report</id>
+                        <phase>test</phase>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
             <!-- Télécharge Payara 6 et lance l'application : mvn package cargo:run -->
             <plugin>
                 <groupId>org.codehaus.cargo</groupId>
