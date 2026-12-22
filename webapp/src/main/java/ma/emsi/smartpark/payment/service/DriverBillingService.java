@@ -15,6 +15,7 @@ import ma.emsi.smartpark.common.enums.RoleName;
 import ma.emsi.smartpark.common.error.BusinessException;
 import ma.emsi.smartpark.common.persistence.EntityManagers;
 import ma.emsi.smartpark.common.persistence.IdempotencyKeys;
+import ma.emsi.smartpark.common.persistence.RetryOnDeadlock;
 import ma.emsi.smartpark.common.security.AccessGuard;
 import ma.emsi.smartpark.common.validation.RequestValidator;
 import ma.emsi.smartpark.contract.dto.PaymentResult;
@@ -80,6 +81,7 @@ public class DriverBillingService {
     }
 
     /** Même clé = même paiement : un second envoi rend le premier résultat, sans nouveau débit ni nouvelle tentative. */
+    @RetryOnDeadlock
     public PaymentResult pay(PayRequest request, String idempotencyKey) {
         guard.requireRole(RoleName.DRIVER);
         validator.validate(request);

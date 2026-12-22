@@ -124,7 +124,7 @@
                 </p:dataTable>
             </div>
             <!-- Nouveaux incidents remontés par les capteurs ou les agents -->
-            <p:poll interval="30" process="@this" update="table :kpis"/>
+            <p:poll interval="30" listener="#{incidentBean.refresh}" process="@this" update="table :kpis"/>
         </h:form>
 
         <!-- Détail -->

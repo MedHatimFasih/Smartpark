@@ -29,6 +29,7 @@ import ma.emsi.smartpark.common.enums.SpotCategory;
 import ma.emsi.smartpark.common.enums.SpotStatus;
 import ma.emsi.smartpark.common.error.BusinessException;
 import ma.emsi.smartpark.common.persistence.IdempotencyKeys;
+import ma.emsi.smartpark.common.persistence.RetryOnDeadlock;
 import ma.emsi.smartpark.contract.NotificationService;
 import ma.emsi.smartpark.contract.ParkingQueryService;
 import ma.emsi.smartpark.contract.PaymentService;
@@ -191,6 +192,7 @@ public class ReservationService {
      * Réserve la meilleure place libre. Même clé = même réservation (double clic, rafraîchissement, nouvel envoi de l'API).
      * Sous verrou : la place (PESSIMISTIC_WRITE) puis contrôle de chevauchement ; place prise entre-temps : la suivante, 3 essais.
      */
+    @RetryOnDeadlock
     @Transactional
     public Booking reserve(ReservationRequest request, String idempotencyKey) {
         long userId = requireDriver();
@@ -349,6 +351,7 @@ public class ReservationService {
      * [S] Prolonger sa réservation avant sa fin, si la place et le véhicule restent libres ; le nouveau prix vient du devis (M6).
      * Prix déjà payé : la différence se règle à la sortie (M7).
      */
+    @RetryOnDeadlock
     @Transactional
     public Reservation extend(long reservationId, LocalDateTime newEnd) {
         long userId = requireDriver();

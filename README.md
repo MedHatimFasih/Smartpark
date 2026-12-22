@@ -54,8 +54,9 @@ Mot de passe de tous ces comptes : `Test1234!` (développement seulement).
 | `config/` | Connexion MySQL de chaque PC |
 | `scripts/` | Installation sous Windows ; tests de sécurité et contrôle des bibliothèques (Python) |
 | `infra/` | Configuration de Mosquitto |
-| `documentation/` | Cahier des charges, tâches, fiches des modules |
+| `documentation/` | Cahier des charges, rapport, manuel utilisateur, cahier de recette, fiches des modules |
 | `diagrams/` | UML |
+| `postman/` | Tests de l'API : importer les deux fichiers dans Postman, choisir l'environnement « SmartPark local » et désactiver « SSL certificate verification » (certificat de démonstration) |
 
 Dans `webapp/src/main/java/ma/emsi/smartpark/` : `common/` (socle), `contract/` (interfaces entre modules), puis un package par module.
 Chaque module contient `web`, `api`, `service`, `model`, `repository`.

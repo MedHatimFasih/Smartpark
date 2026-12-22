@@ -125,8 +125,8 @@
             </div>
 
             <!-- Repli quand le WebSocket est coupé : rafraîchit la grille toutes les 15 s -->
-            <p:poll widgetVar="m03Poll" interval="15" autoStart="false" process="@this" update="grid counters"/>
-            <p:remoteCommand name="m03Refresh" process="@this" update="grid counters"/>
+            <p:poll widgetVar="m03Poll" interval="15" autoStart="false" listener="#{spotMapBean.refresh}" process="@this" update="grid counters"/>
+            <p:remoteCommand name="m03Refresh" action="#{spotMapBean.refresh}" process="@this" update="grid counters"/>
         </h:form>
 
         <!-- Dialogue : détail d'une place -->

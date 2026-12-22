@@ -171,7 +171,7 @@
                 </p:tab>
             </p:tabView>
             <!-- États ONLINE / OFFLINE rafraîchis régulièrement (signal de vie toutes les 30 s) -->
-            <p:poll interval="30" process="@this" update=":kpis"/>
+            <p:poll interval="30" listener="#{sensorBean.refresh}" process="@this" update=":kpis"/>
         </h:form>
 
         <!-- Détail et mesures -->
