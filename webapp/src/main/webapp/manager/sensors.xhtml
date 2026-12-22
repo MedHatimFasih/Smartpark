@@ -58,7 +58,7 @@
                             </div>
                             <div class="sp-filter">
                                 <p:outputLabel for="parking" value="#{m04['filter.parking']}"/>
-                                <p:selectOneMenu id="parking" value="#{sensorBean.parkingId}" filter="true" filterMatchMode="contains">
+                                <p:selectOneMenu id="parking" value="#{sensorBean.parkingId}" filter="true" filterPlaceholder="Rechercher" filterMatchMode="contains">
                                     <f:selectItem itemLabel="#{m04['filter.all']}" noSelectionOption="true"/>
                                     <f:selectItems value="#{sensorBean.parkings}" var="pk" itemValue="#{pk.id}" itemLabel="#{pk.name}"/>
                                     <p:ajax update="table :kpis"/>
@@ -255,7 +255,7 @@
                 <div class="sp-form">
                     <div class="sp-field is-full">
                         <p:outputLabel for="aparking" value="#{m04['filter.parking']}" styleClass="sp-required"/>
-                        <p:selectOneMenu id="aparking" value="#{sensorBean.assignParkingId}" filter="true" filterMatchMode="contains">
+                        <p:selectOneMenu id="aparking" value="#{sensorBean.assignParkingId}" filter="true" filterPlaceholder="Rechercher" filterMatchMode="contains">
                             <f:selectItem itemLabel="#{m04['filter.parking.choose']}" noSelectionOption="true"/>
                             <f:selectItems value="#{sensorBean.parkings}" var="pk" itemValue="#{pk.id}" itemLabel="#{pk.name}"/>
                             <p:ajax update="aspot"/>
@@ -263,7 +263,7 @@
                     </div>
                     <div class="sp-field is-full">
                         <p:outputLabel for="aspot" value="#{m04['assign.spot']}" styleClass="sp-required"/>
-                        <p:selectOneMenu id="aspot" value="#{sensorBean.targetSpotId}" filter="true" filterMatchMode="contains"
+                        <p:selectOneMenu id="aspot" value="#{sensorBean.targetSpotId}" filter="true" filterPlaceholder="Rechercher" filterMatchMode="contains"
                                          required="true" requiredMessage="#{m04['error.spot']}">
                             <f:selectItem itemLabel="#{m04['assign.spot.choose']}" noSelectionOption="true"/>
                             <f:selectItems value="#{sensorBean.freeSpots}" var="fs" itemValue="#{fs.id}"

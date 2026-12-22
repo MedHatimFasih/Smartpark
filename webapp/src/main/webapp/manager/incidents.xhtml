@@ -47,7 +47,7 @@
                     </div>
                     <div class="sp-filter">
                         <p:outputLabel for="parking" value="#{m03['filter.parking']}"/>
-                        <p:selectOneMenu id="parking" value="#{incidentBean.parkingId}" filter="true" filterMatchMode="contains">
+                        <p:selectOneMenu id="parking" value="#{incidentBean.parkingId}" filter="true" filterPlaceholder="Rechercher" filterMatchMode="contains">
                             <f:selectItem itemLabel="#{m03['filter.all']}" noSelectionOption="true"/>
                             <f:selectItems value="#{incidentBean.parkings}" var="pk" itemValue="#{pk.id}" itemLabel="#{pk.name}"/>
                             <p:ajax update="table :kpis"/>

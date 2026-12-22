@@ -32,7 +32,7 @@
                 <div class="sp-filters">
                     <div class="sp-filter is-wide">
                         <p:outputLabel for="parking" value="#{m03['filter.parking']}"/>
-                        <p:selectOneMenu id="parking" value="#{spotMapBean.parkingId}" filter="true" filterMatchMode="contains">
+                        <p:selectOneMenu id="parking" value="#{spotMapBean.parkingId}" filter="true" filterPlaceholder="Rechercher" filterMatchMode="contains">
                             <f:selectItem itemLabel="#{m03['filter.parking.choose']}" noSelectionOption="true"/>
                             <f:selectItems value="#{spotMapBean.parkings}" var="pk" itemValue="#{pk.id}" itemLabel="#{pk.name}"/>
                             <p:ajax listener="#{spotMapBean.changeParking}" update="@form"

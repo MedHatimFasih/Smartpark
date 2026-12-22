@@ -7,7 +7,7 @@
         <f:viewParam name="id" value="#{parkingDetailBean.id}"/>
         <f:viewAction action="#{parkingDetailBean.load}"/>
     </f:metadata>
-    <ui:param name="pageTitle" value="#{parkingDetailBean.parking.name}"/>
+    <ui:param name="pageTitle" value="#{parkingDetailBean.parking eq null ? m02['detail.notfound'] : parkingDetailBean.parking.name}"/>
     <ui:define name="head">
         <link rel="stylesheet" href="#{request.contextPath}/resources/vendor/leaflet/leaflet.css"/>
         <h:outputStylesheet library="css" name="m02.css"/>
@@ -18,7 +18,7 @@
         <p:growl id="growl" showDetail="true" life="5000"/>
 
         <h:panelGroup layout="block" styleClass="sp-empty" rendered="#{parkingDetailBean.parking eq null}">
-            <strong>#{m02['detail.notfound']}</strong>
+            <h1>#{m02['detail.notfound']}</h1>
             <h:link outcome="/manager/parkings" value="#{m02['detail.back']}"/>
         </h:panelGroup>
 
@@ -101,7 +101,7 @@
 
             <!-- Zones et places -->
             <h:form id="zonesForm">
-                <div class="sp-grid-2" style="grid-template-columns: minmax(260px, 1fr) minmax(320px, 2fr)">
+                <div class="sp-grid-2 m02-zones">
                     <div class="sp-panel">
                         <div class="sp-panel-head">
                             <h2>#{m02['detail.zones']}</h2>
@@ -205,7 +205,7 @@
                     <h:panelGroup layout="block" styleClass="sp-filters" rendered="#{sessionBean.hasRole('ADMIN')}">
                         <div class="sp-filter is-wide">
                             <p:outputLabel for="staffUser" value="#{m02['staff.user']}"/>
-                            <p:selectOneMenu id="staffUser" value="#{parkingDetailBean.staffUserId}" filter="true"
+                            <p:selectOneMenu id="staffUser" value="#{parkingDetailBean.staffUserId}" filter="true" filterPlaceholder="Rechercher"
                                              filterMatchMode="contains" required="true"
                                              requiredMessage="#{m02['error.staff.user']}">
                                 <f:selectItem itemLabel="#{m02['staff.choose']}" noSelectionOption="true"/>

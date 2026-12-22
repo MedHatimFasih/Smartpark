@@ -5,8 +5,10 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import ma.emsi.smartpark.common.api.UserRef;
 import ma.emsi.smartpark.common.enums.PaymentStatus;
 import ma.emsi.smartpark.common.enums.RoleName;
@@ -67,9 +69,12 @@ public class DriverBillingService {
     @Transactional(Transactional.TxType.SUPPORTS)
     public List<PayableReservation> payable() {
         guard.requireRole(RoleName.DRIVER);
-        return lookup.reservationsOfUser(guard.currentUserId()).stream()
-                .filter(r -> PAYABLE_STATUSES.contains(r.status()))
-                .map(this::nextDue)
+        List<ReservationInfo> due = lookup.reservationsToPay(guard.currentUserId());
+        // Une seule lecture pour toutes les réservations
+        Map<Long, List<Payment>> lines = payments.findForTargets(due.stream().map(ReservationInfo::id).toList(), List.of()).stream()
+                .collect(Collectors.groupingBy(Payment::getReservationId));
+        return due.stream()
+                .map(r -> nextDue(r, lines.getOrDefault(r.id(), List.of())))
                 .filter(java.util.Objects::nonNull)
                 .toList();
     }
@@ -104,7 +109,7 @@ public class DriverBillingService {
         if (!PAYABLE_STATUSES.contains(reservation.status())) {
             throw BusinessException.conflict("RESERVATION_NOT_PAYABLE", "Cette réservation ne peut plus être payée");
         }
-        BigDecimal exitDue = exitDue(reservation);
+        BigDecimal exitDue = exitDue(reservation, payments.findCharges(reservation.id(), PaymentPurpose.RESERVATION));
         if (exitDue.signum() > 0) {
             return processor.chargeReservation(reservation, PaymentPurpose.EXIT, exitDue, request.cardNumber());
         }
@@ -115,9 +120,9 @@ public class DriverBillingService {
      * Solde laissé à payer à la sortie (M7) : pénalité de retard, et différence de prix si la réservation a été prolongée
      * après son paiement. 0 avant la sortie (l'agent l'encaisse) ou si le prix lui-même n'est pas encore réglé.
      */
-    private BigDecimal exitDue(ReservationInfo r) {
-        Optional<BigDecimal> paid = payments.findCharges(r.id(), PaymentPurpose.RESERVATION).stream()
-                .filter(Payment::isRefundableCharge).map(Payment::getAmount).findFirst();
+    private BigDecimal exitDue(ReservationInfo r, List<Payment> lines) {
+        Optional<BigDecimal> paid = lines.stream()
+                .filter(p -> p.getPurpose() == PaymentPurpose.RESERVATION && p.isRefundableCharge()).map(Payment::getAmount).findFirst();
         if (!"TERMINEE".equals(r.status()) || paid.isEmpty()) {
             return BigDecimal.ZERO;
         }
@@ -125,26 +130,26 @@ public class DriverBillingService {
     }
 
     /** Prix garanti, puis solde de sortie ; null si tout est réglé. */
-    private PayableReservation nextDue(ReservationInfo r) {
+    private PayableReservation nextDue(ReservationInfo r, List<Payment> lines) {
         String label = r.parkingName() + " – place " + r.spotNumber();
-        if (!isPaid(r.id(), PaymentPurpose.RESERVATION)) {
-            return new PayableReservation(r.id(), label, r.start(), r.end(), r.price(), failures(r.id(), PaymentPurpose.RESERVATION));
+        if (!isPaid(lines, PaymentPurpose.RESERVATION)) {
+            return new PayableReservation(r.id(), label, r.start(), r.end(), r.price(), failures(lines, PaymentPurpose.RESERVATION));
         }
-        BigDecimal due = exitDue(r);
-        if (due.signum() == 0 || isPaid(r.id(), PaymentPurpose.EXIT)) {
+        BigDecimal due = exitDue(r, lines);
+        if (due.signum() == 0 || isPaid(lines, PaymentPurpose.EXIT)) {
             return null;
         }
         return new PayableReservation(r.id(), label + " – solde de sortie", r.start(), r.end(), due,
-                failures(r.id(), PaymentPurpose.EXIT));
+                failures(lines, PaymentPurpose.EXIT));
     }
 
-    private boolean isPaid(long reservationId, PaymentPurpose purpose) {
-        return payments.findCharges(reservationId, purpose).stream().anyMatch(Payment::isRefundableCharge);
+    private boolean isPaid(List<Payment> lines, PaymentPurpose purpose) {
+        return lines.stream().anyMatch(p -> p.getPurpose() == purpose && p.isRefundableCharge());
     }
 
-    private int failures(long reservationId, PaymentPurpose purpose) {
-        return (int) payments.findCharges(reservationId, purpose).stream()
-                .filter(p -> p.getStatus() == PaymentStatus.FAILED).count();
+    private int failures(List<Payment> lines, PaymentPurpose purpose) {
+        return (int) lines.stream()
+                .filter(p -> p.getPurpose() == purpose && p.getStatus() == PaymentStatus.FAILED).count();
     }
 
     /** Toutes les lignes de paiement du conducteur connecté (réservations et abonnements). */

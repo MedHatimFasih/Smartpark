@@ -1,6 +1,7 @@
 package ma.emsi.smartpark.auth.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -9,6 +10,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -30,6 +32,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
@@ -47,6 +50,9 @@ class PasswordResetServiceTest {
     @Mock
     private AuditLogRepository audit;
 
+    @Spy
+    private LoginLimiter limiter = new LoginLimiter();
+
     @InjectMocks
     private PasswordResetService service;
 
@@ -61,7 +67,7 @@ class PasswordResetServiceTest {
 
     @Test
     void creeUnLienDeTrenteMinutesPourUnCompteConnu() {
-        service.request(" Sara@Exemple.test ", "http://x/reset?token=");
+        service.request(" Sara@Exemple.test ", "http://x/reset?token=", "ip");
         ArgumentCaptor<PasswordReset> saved = ArgumentCaptor.forClass(PasswordReset.class);
         verify(resets).add(saved.capture());
         LocalDateTime expires = saved.getValue().getExpiresAt();
@@ -70,10 +76,21 @@ class PasswordResetServiceTest {
 
     @Test
     void neFaitRienPourUnEmailInconnuOuUnCompteDesactive() {
-        service.request("personne@exemple.test", "x");
+        service.request("personne@exemple.test", "x", "ip");
         user.setEnabled(false);
-        service.request("sara@exemple.test", "x");
+        service.request("sara@exemple.test", "x", "ip");
         verify(resets, never()).add(any());
+    }
+
+    @Test
+    void limiteLesDemandesParAdresseSansBloquerLaConnexion() {
+        for (int i = 0; i < LoginLimiter.MAX_RESET_REQUESTS; i++) {
+            service.request("sara@exemple.test", "x", "ip");
+        }
+        assertEquals(429, assertThrows(BusinessException.class, () -> service.request("sara@exemple.test", "x", "ip")).getHttpStatus());
+        service.request("sara@exemple.test", "x", "autre");
+        verify(resets, times(LoginLimiter.MAX_RESET_REQUESTS + 1)).add(any());
+        assertFalse(limiter.isBlocked("ip"));
     }
 
     @Test

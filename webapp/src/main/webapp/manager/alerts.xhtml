@@ -50,7 +50,7 @@
                         <div class="sp-filters">
                             <div class="sp-filter">
                                 <p:outputLabel for="parking" value="#{m09_manager['filter.parking']}"/>
-                                <p:selectOneMenu id="parking" value="#{alertBean.parkingId}" filter="true" filterMatchMode="contains">
+                                <p:selectOneMenu id="parking" value="#{alertBean.parkingId}" filter="true" filterPlaceholder="Rechercher" filterMatchMode="contains">
                                     <f:selectItem itemLabel="#{m09_manager['filter.all']}" noSelectionOption="true"/>
                                     <f:selectItems value="#{alertBean.parkings}" var="pk" itemValue="#{pk.id}" itemLabel="#{pk.name}"/>
                                     <p:ajax update="feed :kpis"/>
@@ -157,7 +157,7 @@
                         <div class="sp-filters">
                             <div class="sp-filter is-wide">
                                 <p:outputLabel for="sparking" value="#{m09_manager['settings.scope']}"/>
-                                <p:selectOneMenu id="sparking" value="#{alertBean.settingParkingId}" filter="true" filterMatchMode="contains">
+                                <p:selectOneMenu id="sparking" value="#{alertBean.settingParkingId}" filter="true" filterPlaceholder="Rechercher" filterMatchMode="contains">
                                     <f:selectItem itemLabel="#{m09_manager['settings.global']}" noSelectionOption="true"/>
                                     <f:selectItems value="#{alertBean.parkings}" var="pk" itemValue="#{pk.id}" itemLabel="#{pk.name}"/>
                                     <p:ajax listener="#{alertBean.loadSetting}" update="@form"/>

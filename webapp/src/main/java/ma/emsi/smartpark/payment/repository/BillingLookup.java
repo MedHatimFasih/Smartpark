@@ -75,6 +75,24 @@ public class BillingLookup {
         return rows.stream().map(r -> toInfo((Object[]) r)).toList();
     }
 
+    /**
+     * Réservations du conducteur qui ont encore quelque chose à payer : prix, ou solde de sortie (retard, prolongation après
+     * paiement). settled_key n'est rempli que pour un débit accepté.
+     */
+    public List<ReservationInfo> reservationsToPay(long userId) {
+        List<?> rows = em.createNativeQuery(RESERVATION_SELECT
+                        + " LEFT JOIN payment price ON price.reservation_id = r.id AND price.purpose = 'RESERVATION' AND price.settled_key IS NOT NULL"
+                        + " LEFT JOIN payment settled ON settled.reservation_id = r.id AND settled.purpose = 'EXIT' AND settled.settled_key IS NOT NULL"
+                        + " LEFT JOIN parking_session ps ON ps.reservation_id = r.id AND ps.exit_time IS NOT NULL"
+                        + " WHERE r.user_id = ?1 AND r.status IN ('CONFIRMEE', 'EN_COURS', 'TERMINEE')"
+                        + " AND (price.id IS NULL OR (r.status = 'TERMINEE' AND settled.id IS NULL"
+                        + " AND (r.guaranteed_price > price.amount OR ps.penalty > 0)))"
+                        + " ORDER BY r.start_time DESC")
+                .setParameter(1, userId)
+                .getResultList();
+        return rows.stream().map(r -> toInfo((Object[]) r)).toList();
+    }
+
     /** Parking et conducteur de plusieurs réservations (liste d'administration). */
     public Map<Long, ReservationInfo> reservations(Collection<Long> ids) {
         if (ids.isEmpty()) {

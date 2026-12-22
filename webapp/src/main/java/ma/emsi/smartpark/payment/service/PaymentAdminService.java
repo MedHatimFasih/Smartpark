@@ -23,6 +23,7 @@ import ma.emsi.smartpark.common.validation.RequestValidator;
 import ma.emsi.smartpark.payment.model.Payment;
 import ma.emsi.smartpark.payment.model.PaymentPurpose;
 import ma.emsi.smartpark.payment.model.Subscription;
+import ma.emsi.smartpark.payment.model.SubscriptionStatus;
 import ma.emsi.smartpark.payment.repository.BillingLookup;
 import ma.emsi.smartpark.payment.repository.BillingLookup.ReservationInfo;
 import ma.emsi.smartpark.payment.repository.PaymentRepository;
@@ -136,11 +137,16 @@ public class PaymentAdminService {
                 EntityManagers.nowUtc()));
         if (amount.compareTo(remaining) == 0) {
             charge.markRefunded();
+            if (charge.getSubscriptionId() != null) { // remboursé en entier : plus de remise abonné
+                subscriptions.findById(charge.getSubscriptionId())
+                        .filter(s -> s.getStatus() == SubscriptionStatus.ACTIVE).ifPresent(Subscription::cancel);
+            }
             payments.flush();
         }
         payments.audit(guard.currentUserId(), "REFUND", true, amount + " MAD, paiement n° " + charge.getId() + " : " + reason);
         notifier.notify(ownerId, NotificationType.PAYMENT_SUCCEEDED, "Remboursement effectué",
-                amount + " MAD remboursés sur le paiement n° " + charge.getId() + ". Motif : " + reason);
+                amount + " MAD remboursés sur le paiement n° " + charge.getId() + ". Motif : " + reason
+                        + (charge.getSubscriptionId() != null && charge.getStatus() == PaymentStatus.REFUNDED ? ". Votre abonnement est arrêté." : ""));
         return refund;
     }
 

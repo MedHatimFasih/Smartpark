@@ -49,7 +49,13 @@
                 }
             }
             if (window.faces) { faces.ajax.addOnError(failed); }
-            if (window.jQuery) { jQuery(document).on('pfAjaxError', failed); }
+            if (window.jQuery) {
+                jQuery(document).on('pfAjaxError', failed);
+                // PrimeFaces compte une réponse d'erreur de Faces (session expirée) comme un succès
+                jQuery(document).on('pfAjaxComplete', function (event, xhr) {
+                    if (xhr &amp;&amp; /^[^]{0,60}&lt;partial-response[^>]*>\s*&lt;error>/.test(xhr.responseText)) { failed(); }
+                });
+            }
         })();
     </script>
 </h:body>

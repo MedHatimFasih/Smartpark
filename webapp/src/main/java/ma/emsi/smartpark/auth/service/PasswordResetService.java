@@ -5,6 +5,7 @@ import jakarta.inject.Inject;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Locale;
@@ -38,9 +39,15 @@ public class PasswordResetService {
     @Inject
     private AuditLogRepository audit;
 
-    /** Ne dit jamais si l'e-mail existe : la réponse est la même dans tous les cas. */
+    @Inject
+    private LoginLimiter limiter;
+
+    /** Ne dit jamais si l'e-mail existe : la réponse est la même dans tous les cas. 429 après trop de demandes de la même adresse IP. */
     @Transactional
-    public void request(String email, String resetUrl) {
+    public void request(String email, String resetUrl, String ipAddress) {
+        if (!limiter.tryAcquireReset(ipAddress, Instant.now())) {
+            throw new BusinessException(429, "TOO_MANY_ATTEMPTS", "Trop de demandes : réessayez dans " + LoginLimiter.WINDOW.toMinutes() + " minutes");
+        }
         String normalized = email == null ? "" : email.strip().toLowerCase(Locale.ROOT);
         users.findByEmail(normalized).filter(User::isEnabled).ifPresent(user -> {
             String token = PasswordHasher.randomToken();

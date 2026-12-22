@@ -105,7 +105,8 @@
         "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ForgotRequest"}}}},
         "responses": {
           "202": {"description": "Demande acceptée (même réponse si le compte n'existe pas)"},
-          "400": {"$ref": "#/components/responses/Invalide"}
+          "400": {"$ref": "#/components/responses/Invalide"},
+          "429": {"description": "TOO_MANY_ATTEMPTS : 5 demandes en 5 minutes depuis la même adresse", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}}
         }
       }
     },

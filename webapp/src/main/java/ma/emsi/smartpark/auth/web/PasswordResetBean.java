@@ -31,7 +31,13 @@ public class PasswordResetBean {
 
     public String request() {
         FacesContext faces = FacesContext.getCurrentInstance();
-        resets.request(email, PasswordResetService.resetUrl((HttpServletRequest) faces.getExternalContext().getRequest()));
+        HttpServletRequest request = (HttpServletRequest) faces.getExternalContext().getRequest();
+        try {
+            resets.request(email, PasswordResetService.resetUrl(request), request.getRemoteAddr());
+        } catch (BusinessException e) {
+            faces.addMessage(null, new FacesMessage(FacesMessage.SEVERITY_ERROR, e.getMessage(), null));
+            return null;
+        }
         faces.addMessage(null, new FacesMessage(
                 "Si un compte existe pour cet e-mail, un lien de réinitialisation valable 30 minutes vient d'être envoyé."));
         email = null;

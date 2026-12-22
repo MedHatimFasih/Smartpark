@@ -149,7 +149,10 @@
 .m02-legend { display: flex; flex-wrap: wrap; gap: .4rem 1rem; font-size: .8rem; color: var(--sp-muted); }
 .m02-legend i { display: inline-block; width: .7rem; height: .7rem; border-radius: 3px; margin-right: .3rem; vertical-align: -1px; }
 
+.m02-zones { grid-template-columns: minmax(260px, 1fr) minmax(320px, 2fr); }
+
 @media (max-width: 720px) {
+    .sp-grid-2, .m02-zones { grid-template-columns: minmax(0, 1fr); }
     .sp-header h1 { font-size: 1.35rem; }
     .sp-filter { min-width: 100%; }
     .sp-dl { grid-template-columns: 1fr; gap: .1rem; }

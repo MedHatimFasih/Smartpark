@@ -21,6 +21,11 @@
         <param-value>true</param-value>
     </context-param>
     <context-param>
+        <!-- Boutons de PrimeFaces lus en français par les lecteurs d'écran -->
+        <param-name>primefaces.CLIENT_SIDE_LOCALISATION</param-name>
+        <param-value>true</param-value>
+    </context-param>
+    <context-param>
         <param-name>jakarta.faces.FACELETS_SKIP_COMMENTS</param-name>
         <param-value>true</param-value>
     </context-param>
@@ -34,6 +39,19 @@
         <servlet-name>Faces Servlet</servlet-name>
         <url-pattern>*.xhtml</url-pattern>
     </servlet-mapping>
+
+    <filter>
+        <filter-name>SecurityHeaders</filter-name>
+        <filter-class>ma.emsi.smartpark.common.web.SecurityHeadersFilter</filter-class>
+        <async-supported>true</async-supported>
+    </filter>
+    <filter-mapping>
+        <filter-name>SecurityHeaders</filter-name>
+        <url-pattern>/*</url-pattern>
+        <dispatcher>REQUEST</dispatcher>
+        <dispatcher>FORWARD</dispatcher>
+        <dispatcher>ERROR</dispatcher>
+    </filter-mapping>
 
     <session-config>
         <session-timeout>30</session-timeout>

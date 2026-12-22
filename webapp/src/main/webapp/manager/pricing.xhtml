@@ -23,7 +23,7 @@
                 <div class="sp-filters" style="border-radius: var(--sp-radius)">
                     <div class="sp-filter is-wide">
                         <p:outputLabel for="scope" value="#{m06['scope']}"/>
-                        <p:selectOneMenu id="scope" value="#{pricingBean.scopeParkingId}" filter="true" filterMatchMode="contains">
+                        <p:selectOneMenu id="scope" value="#{pricingBean.scopeParkingId}" filter="true" filterPlaceholder="Rechercher" filterMatchMode="contains">
                             <f:selectItem itemLabel="#{m06['scope.global']}" noSelectionOption="true"/>
                             <f:selectItems value="#{pricingBean.parkings}" var="pk" itemValue="#{pk.id}" itemLabel="#{pk.name}"/>
                             <p:ajax listener="#{pricingBean.changeScope}" update=":rulePanel :tabsForm"/>

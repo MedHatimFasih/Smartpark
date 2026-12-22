@@ -1,5 +1,6 @@
 package ma.emsi.smartpark.parking.web;
 
+import jakarta.faces.context.FacesContext;
 import jakarta.faces.view.ViewScoped;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
@@ -72,7 +73,7 @@ public class ParkingDetailBean implements Serializable {
     /** Appelé par f:viewAction après lecture du paramètre id. */
     public void load() {
         if (id == null) {
-            FacesMessages.error(BusinessException.notFound("Parking introuvable"));
+            notFound(BusinessException.notFound("Parking introuvable"));
             return;
         }
         try {
@@ -90,8 +91,13 @@ public class ParkingDetailBean implements Serializable {
             loadStaff();
         } catch (BusinessException e) {
             parking = null;
-            FacesMessages.error(e);
+            notFound(e);
         }
+    }
+
+    private static void notFound(BusinessException e) {
+        FacesMessages.error(e);
+        FacesContext.getCurrentInstance().getExternalContext().setResponseStatus(e.getHttpStatus());
     }
 
     // ---------- Zones ----------

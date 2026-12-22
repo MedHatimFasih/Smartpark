@@ -79,7 +79,7 @@ public class AuthResource {
     @POST
     @Path("/forgot")
     public Response forgot(ForgotRequest body) {
-        resets.request(required(body).email(), PasswordResetService.resetUrl(request));
+        resets.request(required(body).email(), PasswordResetService.resetUrl(request), request.getRemoteAddr());
         return Response.accepted().build();
     }
 

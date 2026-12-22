@@ -179,6 +179,10 @@ def forms():
     check("cookie de session invisible pour JavaScript (HttpOnly)", cookie.has_nonstandard_attr("HttpOnly") or cookie.has_nonstandard_attr("httponly"))
     check("cookie de session envoyé seulement en HTTPS (Secure)", cookie.secure)
     check("cookie de session jamais envoyé depuis un autre site (SameSite=Strict)", str(cookie.get_nonstandard_attr("SameSite")).lower() == "strict")
+    for path in ("/login.xhtml", "/inconnue.xhtml", "/resources/css/app.css", "/api/health"):
+        headers = send(opener, "GET", path)[2].headers
+        check("en-têtes de sécurité, sans version du serveur : " + path, "default-src 'self'" in headers.get("Content-Security-Policy", "")
+              and headers.get("X-Content-Type-Options") == "nosniff" and "Payara" not in str(headers), str(headers))
     expired = urllib.parse.urlencode({"profile": "profile", "jakarta.faces.ViewState": "1:2"}).encode()
     for name, method, path, data, title in (("404", "GET", "/inconnue.xhtml", None, "Page introuvable"), ("403", "GET", "/admin/users.xhtml", None, "Accès refusé"),
                                             ("formulaire expiré", "POST", "/profile.xhtml", expired, "Page expirée")):
