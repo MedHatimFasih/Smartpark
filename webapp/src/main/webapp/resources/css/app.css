@@ -14,6 +14,11 @@ body { margin: 0; font-family: system-ui, "Segoe UI", Arial, sans-serif; color: 
 .content { flex: 1; padding: 1.5rem; max-width: 1200px; }
 h1 { color: var(--navy); margin-top: 0; }
 button, input[type=submit] { padding: .5rem 1rem; border: 0; border-radius: 6px; background: var(--teal); color: #fff; cursor: pointer; }
+.btn { display: inline-block; padding: .5rem 1rem; border: 1px solid transparent; border-radius: 6px; font-weight: 600; text-decoration: none; }
+.btn-light, .topbar .btn-light { background: #fff; color: var(--navy); }
+.btn-light:hover { background: #dfe9f2; }
+.btn-outline { border-color: #fff; color: #fff; }
+.btn-outline:hover { background: rgba(255, 255, 255, .15); }
 .login { display: grid; gap: .5rem; max-width: 340px; }
 .login input { padding: .55rem; border: 1px solid var(--line); border-radius: 6px; }
 .todo { padding: .6rem .9rem; border-left: 4px solid var(--teal); background: var(--pale); }

@@ -2,11 +2,55 @@
                 xmlns:h="jakarta.faces.html" xmlns:ui="jakarta.faces.facelets" xmlns:f="jakarta.faces.core" xmlns:p="http://primefaces.org/ui"
                 template="/WEB-INF/templates/layout.xhtml">
     <ui:param name="pageTitle" value="Accueil"/>
+    <ui:define name="head">
+        <h:outputStylesheet library="css" name="home.css"/>
+    </ui:define>
     <ui:define name="content">
-        <h1>Bienvenue sur SmartPark</h1>
-        <p>Plateforme web de gestion et de supervision des parkings connectés.</p>
-        <p class="ok"><h:outputText value="Base de données : connectée" rendered="#{health.databaseUp}"/></p>
-        <p class="ko"><h:outputText value="Base de données : non connectée. Vérifiez config/local.properties."
-                                    rendered="#{not health.databaseUp}"/></p>
+        <div class="home">
+            <section class="home-hero">
+                <div class="home-hero-text">
+                    <h1>Votre place vous attend déjà</h1>
+                    <p>Trouvez un parking, réservez votre place au prix annoncé et entrez avec un simple QR Code.</p>
+                    <ui:fragment rendered="#{not sessionBean.loggedIn}">
+                        <p class="home-actions">
+                            <h:link outcome="/register" value="Créer un compte" styleClass="btn btn-light"/>
+                            <h:link outcome="/profile" value="Se connecter" styleClass="btn btn-outline"/>
+                        </p>
+                    </ui:fragment>
+                    <ui:fragment rendered="#{sessionBean.loggedIn}">
+                        <p class="home-actions">
+                            <h:link outcome="/driver/search" value="Trouver un parking" styleClass="btn btn-light"
+                                    rendered="#{sessionBean.hasRole('DRIVER')}"/>
+                            <h:link outcome="/driver/reservations" value="Mes réservations" styleClass="btn btn-outline"
+                                    rendered="#{sessionBean.hasRole('DRIVER')}"/>
+                            <h:link outcome="/agent/scan" value="Scanner un QR" styleClass="btn btn-light"
+                                    rendered="#{sessionBean.hasRole('AGENT')}"/>
+                            <h:link outcome="/manager/dashboard" value="Ouvrir le tableau de bord" styleClass="btn btn-light"
+                                    rendered="#{sessionBean.hasRole('ADMIN') or sessionBean.hasRole('MANAGER')}"/>
+                        </p>
+                    </ui:fragment>
+                </div>
+                <h:graphicImage library="img" name="parking.svg" styleClass="home-image"
+                                alt="Parking vu du dessus, avec deux places libres en vert"/>
+            </section>
+
+            <section class="home-section">
+                <h2>Comment ça marche</h2>
+                <ol class="home-steps">
+                    <li><h3>Réservez</h3><p>Choisissez un parking sur la carte et votre horaire. SmartPark vous propose la meilleure place.</p></li>
+                    <li><h3>Entrez</h3><p>Montrez votre QR Code à l'agent, sur votre téléphone. Votre place est prête.</p></li>
+                    <li><h3>Payez</h3><p>Réglez en ligne ou à la sortie, puis téléchargez votre facture.</p></li>
+                </ol>
+            </section>
+
+            <section class="home-section home-more">
+                <h2>Gardez la main sur votre réservation</h2>
+                <dl>
+                    <div><dt>Prix garanti</dt><dd>Le prix de votre créneau est fixé au moment de la réservation.</dd></div>
+                    <div><dt>Annulation remboursée</dt><dd>Vous pouvez annuler jusqu'à 15 minutes avant le début.</dd></div>
+                    <div><dt>Prolongation</dt><dd>Besoin de plus de temps ? Prolongez en ligne si la place reste libre.</dd></div>
+                </dl>
+            </section>
+        </div>
     </ui:define>
 </ui:composition>

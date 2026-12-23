@@ -1,14 +1,12 @@
 package ma.emsi.smartpark.common.health;
 
 import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Named;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-/** Vérifie la connexion à MySQL. Utilisé par l'API et par la page d'accueil. */
-@Named("health")
+/** Vérifie la connexion à MySQL. Utilisé par l'API. */
 @ApplicationScoped
 public class HealthService {
 

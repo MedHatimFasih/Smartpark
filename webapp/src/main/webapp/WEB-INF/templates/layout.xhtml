@@ -17,9 +17,11 @@
             <h:outputText value="#{sessionBean.email}" rendered="#{sessionBean.loggedIn}"/>
             <h:commandButton value="Se déconnecter" action="#{sessionBean.logout}" rendered="#{sessionBean.loggedIn}"/>
             <h:link outcome="/profile" value="Se connecter" rendered="#{not sessionBean.loggedIn}"/>
+            <h:link outcome="/register" value="Créer un compte" styleClass="btn btn-light" rendered="#{not sessionBean.loggedIn}"/>
         </h:form>
     </header>
     <div class="page">
+        <ui:fragment rendered="#{sessionBean.loggedIn}">
         <nav class="menu">
             <!-- Un fichier de menu par module : chacun modifie seulement le sien -->
             <ui:include src="/WEB-INF/menu/m01.xhtml"/>
@@ -33,6 +35,7 @@
             <ui:include src="/WEB-INF/menu/m09.xhtml"/>
             <ui:include src="/WEB-INF/menu/m10.xhtml"/>
         </nav>
+        </ui:fragment>
         <main class="content">
             <h:messages globalOnly="true" styleClass="messages"/>
             <ui:insert name="content"/>
